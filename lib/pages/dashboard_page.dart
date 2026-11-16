@@ -234,6 +234,7 @@ class _DashboardBody extends StatelessWidget {
             const SizedBox(height: 20),
             Row(
               children: [
+                
                 Expanded(
                   child: _sectionTitle(
                     'Recent Orders',
