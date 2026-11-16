@@ -3,28 +3,32 @@ import 'package:provider/provider.dart';
 
 import '../core/theme.dart';
 import '../models/dashboard_data.dart';
-import '../models/expense.dart';
-import '../providers/expense_provider.dart';
+import '../models/expense_record.dart';
+import '../providers/auth_provider.dart';
+import '../providers/expense_history_provider.dart';
 import '../widgets/expense_status_chip.dart';
 import 'expense_detail_page.dart';
 
 class ExpenseHistoryPage extends StatefulWidget {
   const ExpenseHistoryPage({super.key, this.highlightId});
 
-  final String? highlightId;
+  final int? highlightId;
 
   @override
   State<ExpenseHistoryPage> createState() => _ExpenseHistoryPageState();
 }
 
 class _ExpenseHistoryPageState extends State<ExpenseHistoryPage> {
+  final _scroll = ScrollController();
+
   @override
   void initState() {
     super.initState();
-    final id = widget.highlightId;
-    if (id == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+    _scroll.addListener(_onScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _load();
+      final id = widget.highlightId;
+      if (!mounted || id == null) return;
       Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => ExpenseDetailPage(expenseId: id)),
@@ -32,18 +36,34 @@ class _ExpenseHistoryPageState extends State<ExpenseHistoryPage> {
     });
   }
 
-  Future<void> _pickRange(ExpenseProvider provider) async {
-    final now = DateTime.now();
-    final range = await showDateRangePicker(
-      context: context,
-      firstDate: DateTime(now.year - 2),
-      lastDate: now,
-      initialDateRange: provider.filterFrom != null && provider.filterTo != null
-          ? DateTimeRange(start: provider.filterFrom!, end: provider.filterTo!)
-          : null,
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    if (!mounted) return;
+    final auth = context.read<AuthProvider>();
+    final token = auth.token;
+    if (token == null) return;
+    await context.read<ExpenseHistoryProvider>().fetch(
+      token: token,
+      tokenType: auth.loginResponse?.tokenType ?? 'Bearer',
+      clearStatus: true,
+      clearDates: true,
     );
-    if (range == null) return;
-    provider.setFilters(from: range.start, to: range.end);
+  }
+
+  void _onScroll() {
+    if (!_scroll.hasClients || _scroll.position.extentAfter > 240) return;
+    final auth = context.read<AuthProvider>();
+    final token = auth.token;
+    if (token == null) return;
+    context.read<ExpenseHistoryProvider>().loadMore(
+      token: token,
+      tokenType: auth.loginResponse?.tokenType ?? 'Bearer',
+    );
   }
 
   @override
@@ -59,62 +79,51 @@ class _ExpenseHistoryPageState extends State<ExpenseHistoryPage> {
         flexibleSpace: Container(
           decoration: const BoxDecoration(gradient: AppColors.gradient),
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Clear filters',
-            onPressed: () => context.read<ExpenseProvider>().clearFilters(),
-            icon: const Icon(Icons.filter_alt_off_rounded),
-          ),
-        ],
       ),
-      body: Consumer<ExpenseProvider>(
+      body: Consumer<ExpenseHistoryProvider>(
         builder: (context, provider, _) {
-          final items = provider.filtered;
           return Column(
             children: [
               Container(
                 width: double.infinity,
                 color: Colors.white,
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
                 child: Column(
                   children: [
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          FilterChip(
-                            label: Text(
-                              provider.filterFrom == null
-                                  ? 'Date Range'
-                                  : '${_fmt(provider.filterFrom!)} – ${_fmt(provider.filterTo!)}',
-                            ),
-                            selected: provider.filterFrom != null,
-                            onSelected: (_) => _pickRange(provider),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _summaryChip(
+                            'Total',
+                            formatInr(provider.claimedTotal),
+                            const Color(0xFF1565C0),
                           ),
-                          const SizedBox(width: 8),
-                          FilterChip(
-                            label: Text(
-                              provider.filterCategory?.shortTitle ?? 'Category',
-                            ),
-                            selected: provider.filterCategory != null,
-                            onSelected: (_) => _pickCategory(provider),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _summaryChip(
+                            'Approved',
+                            formatInr(provider.approvedTotal),
+                            AppColors.primary,
                           ),
-                          const SizedBox(width: 8),
-                          FilterChip(
-                            label: Text(
-                              provider.filterStatus?.label ?? 'Status',
-                            ),
-                            selected: provider.filterStatus != null,
-                            onSelected: (_) => _pickStatus(provider),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _summaryChip(
+                            'Pending',
+                            formatInr(provider.pendingTotal),
+                            const Color(0xFFF9A825),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 10),
                     Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        '${items.length} claim${items.length == 1 ? '' : 's'}',
+                        provider.loading && provider.items.isEmpty
+                            ? 'Loading expenses...'
+                            : '${provider.total} claim${provider.total == 1 ? '' : 's'}',
                         style: const TextStyle(
                           color: AppColors.textSecondary,
                           fontSize: 12,
@@ -124,109 +133,12 @@ class _ExpenseHistoryPageState extends State<ExpenseHistoryPage> {
                   ],
                 ),
               ),
-              Expanded(
-                child: items.isEmpty
-                    ? const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(24),
-                          child: Text(
-                            'No expenses match the selected filters.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: AppColors.textSecondary),
-                          ),
-                        ),
-                      )
-                    : ListView.separated(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: items.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 10),
-                        itemBuilder: (context, index) {
-                          final item = items[index];
-                          return Material(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(16),
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        ExpenseDetailPage(expenseId: item.id),
-                                  ),
-                                );
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: const Color(0xFFE4ECE4),
-                                  ),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        CircleAvatar(
-                                          radius: 18,
-                                          backgroundColor: item.category.accent
-                                              .withValues(alpha: 0.12),
-                                          child: Icon(
-                                            item.category.icon,
-                                            color: item.category.accent,
-                                            size: 18,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: Text(
-                                            item.category.shortTitle,
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                          ),
-                                        ),
-                                        ExpenseStatusChip(status: item.status),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 12),
-                                    _row('Submitted', _fmt(item.submittedAt)),
-                                    _row(
-                                      'Expense Date',
-                                      _fmt(item.expenseDate),
-                                    ),
-                                    _row(
-                                      'Claimed',
-                                      formatInr(item.claimedAmount),
-                                    ),
-                                    _row(
-                                      'Approved',
-                                      item.status == ExpenseStatus.approved
-                                          ? formatInr(item.approvedAmount)
-                                          : '—',
-                                    ),
-                                    const SizedBox(height: 8),
-                                    const Align(
-                                      alignment: Alignment.centerRight,
-                                      child: Text(
-                                        'View Details',
-                                        style: TextStyle(
-                                          color: AppColors.primary,
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-              ),
+              if (provider.loading && provider.items.isEmpty)
+                const LinearProgressIndicator(
+                  minHeight: 2,
+                  color: AppColors.primary,
+                ),
+              Expanded(child: _buildBody(provider)),
             ],
           );
         },
@@ -234,70 +146,226 @@ class _ExpenseHistoryPageState extends State<ExpenseHistoryPage> {
     );
   }
 
-  Future<void> _pickCategory(ExpenseProvider provider) async {
-    final selected = await showModalBottomSheet<ExpenseCategory?>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) {
-        return SafeArea(
+  Widget _buildBody(ExpenseHistoryProvider provider) {
+    if (provider.items.isEmpty && provider.loading) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.primary),
+      );
+    }
+
+    if (provider.items.isEmpty) {
+      final error = provider.errorMessage;
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ListTile(
-                title: const Text('All categories'),
-                onTap: () => Navigator.pop(context, null),
+              Icon(
+                error == null
+                    ? Icons.receipt_long_outlined
+                    : Icons.error_outline_rounded,
+                size: 52,
+                color: error == null ? AppColors.primary : Colors.red,
               ),
-              for (final category in ExpenseCategory.values)
-                ListTile(
-                  leading: Icon(category.icon, color: category.accent),
-                  title: Text(category.shortTitle),
-                  onTap: () => Navigator.pop(context, category),
+              const SizedBox(height: 12),
+              Text(
+                error ?? 'No expenses found',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
                 ),
+              ),
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: _load,
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Retry'),
+              ),
             ],
           ),
-        );
-      },
-    );
-    if (!mounted) return;
-    if (selected == null && provider.filterCategory != null) {
-      provider.setFilters(clearCategory: true);
-    } else if (selected != null) {
-      provider.setFilters(category: selected);
-    } else {
-      provider.setFilters(clearCategory: true);
+        ),
+      );
     }
+
+    return RefreshIndicator(
+      color: AppColors.primary,
+      onRefresh: _load,
+      child: ListView.separated(
+        controller: _scroll,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        itemCount: provider.items.length + (provider.loadingMore ? 1 : 0),
+        separatorBuilder: (_, __) => const SizedBox(height: 10),
+        itemBuilder: (context, index) {
+          if (index >= provider.items.length) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.4,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+            );
+          }
+          final item = provider.items[index];
+          return _ExpenseHistoryCard(
+            item: item,
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ExpenseDetailPage(expenseId: item.id),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
   }
 
-  Future<void> _pickStatus(ExpenseProvider provider) async {
-    final selected = await showModalBottomSheet<ExpenseStatus?>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) {
-        return SafeArea(
+  Widget _summaryChip(String label, String value, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.16)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: color,
+              fontWeight: FontWeight.w800,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+}
+
+class _ExpenseHistoryCard extends StatelessWidget {
+  const _ExpenseHistoryCard({required this.item, required this.onTap});
+
+  final ExpenseRecord item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE4ECE4)),
+          ),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ListTile(
-                title: const Text('All statuses'),
-                onTap: () => Navigator.pop(context, null),
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 18,
+                    backgroundColor:
+                        item.categoryAccent.withValues(alpha: 0.12),
+                    child: Icon(
+                      item.categoryIcon,
+                      color: item.categoryAccent,
+                      size: 18,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      item.categoryLabel,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  ExpenseStatusChip(recordStatus: item.status),
+                ],
               ),
-              for (final status in ExpenseStatus.values)
-                ListTile(
-                  leading: Icon(status.icon, color: status.color),
-                  title: Text(status.label),
-                  onTap: () => Navigator.pop(context, status),
+              const SizedBox(height: 12),
+              Text(
+                item.description.isEmpty ? 'No description' : item.description,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 13,
                 ),
+              ),
+              const SizedBox(height: 12),
+              _row('Expense Date', _fmt(item.expenseDate)),
+              _row('Submitted', _fmt(item.submittedAt)),
+              _row('Amount', formatInr(item.amount)),
+              if (item.hasReceipt)
+                const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.attachment_rounded,
+                        size: 14,
+                        color: AppColors.primary,
+                      ),
+                      SizedBox(width: 4),
+                      Text(
+                        'Receipt attached',
+                        style: TextStyle(
+                          color: AppColors.primary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 8),
+              const Align(
+                alignment: Alignment.centerRight,
+                child: Text(
+                  'View Details',
+                  style: TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
             ],
           ),
-        );
-      },
+        ),
+      ),
     );
-    if (!mounted) return;
-    if (selected == null) {
-      provider.setFilters(clearStatus: true);
-    } else {
-      provider.setFilters(status: selected);
-    }
   }
 
   Widget _row(String label, String value) {
@@ -323,7 +391,8 @@ class _ExpenseHistoryPageState extends State<ExpenseHistoryPage> {
     );
   }
 
-  String _fmt(DateTime date) {
+  String _fmt(DateTime? date) {
+    if (date == null) return '—';
     return '${date.day.toString().padLeft(2, '0')}/'
         '${date.month.toString().padLeft(2, '0')}/'
         '${date.year}';

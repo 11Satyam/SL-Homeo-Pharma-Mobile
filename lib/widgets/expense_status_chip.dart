@@ -1,15 +1,24 @@
 import 'package:flutter/material.dart';
 
 import '../models/expense.dart';
+import '../models/expense_record.dart';
 
 class ExpenseStatusChip extends StatelessWidget {
-  const ExpenseStatusChip({super.key, required this.status});
+  const ExpenseStatusChip({
+    super.key,
+    this.status,
+    this.recordStatus,
+  }) : assert(status != null || recordStatus != null);
 
-  final ExpenseStatus status;
+  final ExpenseStatus? status;
+  final ExpenseRecordStatus? recordStatus;
 
   @override
   Widget build(BuildContext context) {
-    final color = status.color;
+    final label = recordStatus?.label ?? status!.label;
+    final color = recordStatus?.color ?? status!.color;
+    final icon = recordStatus?.icon ?? status!.icon;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
@@ -20,10 +29,10 @@ class ExpenseStatusChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(status.icon, size: 14, color: color),
+          Icon(icon, size: 14, color: color),
           const SizedBox(width: 5),
           Text(
-            status.label,
+            label,
             style: TextStyle(
               color: color,
               fontWeight: FontWeight.w700,

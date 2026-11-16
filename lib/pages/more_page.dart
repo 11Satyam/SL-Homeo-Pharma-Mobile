@@ -5,9 +5,13 @@ import '../core/theme.dart';
 import '../providers/attendance_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/cart_provider.dart';
+import '../providers/collection_history_provider.dart';
 import '../providers/collection_provider.dart';
 import '../providers/dashboard_provider.dart';
+import '../providers/expense_category_provider.dart';
+import '../providers/expense_history_provider.dart';
 import '../providers/expense_provider.dart';
+import '../providers/order_list_provider.dart';
 import '../providers/party_provider.dart';
 import '../providers/product_provider.dart';
 import 'attendance_page.dart';
@@ -140,7 +144,11 @@ class MorePage extends StatelessWidget {
     context.read<ProductProvider>().clear();
     context.read<CartProvider>().clearAll();
     context.read<CollectionProvider>().clear();
+    context.read<CollectionHistoryProvider>().clear();
     context.read<ExpenseProvider>().clear();
+    context.read<ExpenseCategoryProvider>().clear();
+    context.read<ExpenseHistoryProvider>().clear();
+    context.read<OrderListProvider>().clear();
 
     Navigator.pushAndRemoveUntil(
       context,

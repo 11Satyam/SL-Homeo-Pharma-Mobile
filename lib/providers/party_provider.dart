@@ -1,11 +1,24 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/party.dart';
+
+class PartyCreateResult {
+  const PartyCreateResult.success(this.party, [this.message])
+    : success = true;
+  const PartyCreateResult.failure(this.message)
+    : success = false,
+      party = null;
+
+  final bool success;
+  final Party? party;
+  final String? message;
+}
 
 class PartyProvider extends ChangeNotifier {
   static const String _path = 'https://slhomeopharma.com/api/app/parties';
@@ -14,6 +27,7 @@ class PartyProvider extends ChangeNotifier {
   List<Party> parties = const [];
   bool loading = false;
   bool loadingMore = false;
+  bool creating = false;
   bool hasMore = false;
   String? errorMessage;
   String _search = '';
@@ -28,12 +42,179 @@ class PartyProvider extends ChangeNotifier {
     parties = const [];
     loading = false;
     loadingMore = false;
+    creating = false;
     hasMore = false;
     errorMessage = null;
     _search = '';
     _area = '';
     _page = 1;
     notifyListeners();
+  }
+
+  Future<PartyCreateResult> create({
+    required String token,
+    String tokenType = 'Bearer',
+    required String name,
+    required String owner,
+    required String phone,
+    required String area,
+    required String address,
+  }) async {
+    final trimmedName = name.trim();
+    final trimmedOwner = owner.trim();
+    final trimmedPhone = phone.trim();
+    final trimmedArea = area.trim();
+    final trimmedAddress = address.trim();
+
+    if (trimmedName.isEmpty) {
+      return const PartyCreateResult.failure('Please enter the shop name.');
+    }
+    if (trimmedOwner.isEmpty) {
+      return const PartyCreateResult.failure('Please enter the owner name.');
+    }
+    if (trimmedPhone.isEmpty) {
+      return const PartyCreateResult.failure(
+        'Please enter the mobile number.',
+      );
+    }
+    if (trimmedPhone.length != 10 ||
+        !RegExp(r'^[6-9]\d{9}$').hasMatch(trimmedPhone)) {
+      return const PartyCreateResult.failure(
+        'Please enter a valid 10-digit mobile number.',
+      );
+    }
+    if (trimmedArea.isEmpty) {
+      return const PartyCreateResult.failure('Please enter the area.');
+    }
+    if (trimmedAddress.isEmpty) {
+      return const PartyCreateResult.failure('Please enter the address.');
+    }
+
+    final payload = {
+      'name': trimmedName,
+      'owner': trimmedOwner,
+      'phone': trimmedPhone,
+      'area': trimmedArea,
+      'address': trimmedAddress,
+    };
+
+    creating = true;
+    notifyListeners();
+    try {
+      final uri = Uri.parse(_path);
+      final idempotencyKey = _idempotencyKey();
+      final headers = _headers(token, tokenType)
+        ..['Idempotency-Key'] = idempotencyKey;
+      debugPrint('PARTY POST $uri');
+      debugPrint('PARTY header Idempotency-Key $idempotencyKey');
+      debugPrint('PARTY body $payload');
+      final response = await http
+          .post(
+            uri,
+            headers: headers,
+            body: jsonEncode(payload),
+          )
+          .timeout(const Duration(seconds: 30));
+      debugPrint('PARTY status ${response.statusCode}');
+      debugPrint('PARTY response ${response.body}');
+      final body = _decodeResponse(response.body);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final error = _message(body, 'Could not add the shop.');
+        debugPrint('PARTY error $error');
+        return PartyCreateResult.failure(error);
+      }
+
+      final party = _partyFromBody(body) ??
+          Party(
+            id: DateTime.now().millisecondsSinceEpoch,
+            name: trimmedName,
+            owner: trimmedOwner,
+            phone: trimmedPhone,
+            area: trimmedArea,
+            address: trimmedAddress,
+            creditLimit: 0,
+            paymentTermsDays: 0,
+          );
+      parties = [party, ...parties.where((item) => item.id != party.id)];
+      notifyListeners();
+      return PartyCreateResult.success(
+        party,
+        _text(body['message']) ?? 'Shop added successfully.',
+      );
+    } on TimeoutException catch (error) {
+      debugPrint('PARTY error $error');
+      return const PartyCreateResult.failure(
+        'Request timed out. Please check your connection.',
+      );
+    } on SocketException catch (error) {
+      debugPrint('PARTY error $error');
+      return const PartyCreateResult.failure(
+        'Unable to connect. Please check your internet.',
+      );
+    } on http.ClientException catch (error) {
+      debugPrint('PARTY error $error');
+      return const PartyCreateResult.failure(
+        'Unable to connect. Please try again.',
+      );
+    } on FormatException catch (error) {
+      debugPrint('PARTY error $error');
+      return PartyCreateResult.failure(error.message);
+    } catch (error) {
+      debugPrint('PARTY error $error');
+      return PartyCreateResult.failure(error.toString());
+    } finally {
+      creating = false;
+      notifyListeners();
+    }
+  }
+
+  Party? _partyFromBody(Map<String, dynamic> body) {
+    final data = body['data'];
+    if (data is Map<String, dynamic>) {
+      try {
+        return Party.fromJson(data);
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  String? _text(dynamic value) {
+    if (value is String) {
+      final text = value.trim();
+      return text.isEmpty ? null : text;
+    }
+    if (value is List && value.isNotEmpty) {
+      return value.first.toString().trim();
+    }
+    return null;
+  }
+
+  String _message(Map<String, dynamic> body, String fallback) {
+    final errors = body['errors'];
+    if (errors is Map) {
+      final lines = <String>[];
+      for (final value in errors.values) {
+        if (value is List) {
+          lines.addAll(
+            value
+                .map((item) => item.toString().trim())
+                .where((item) => item.isNotEmpty),
+          );
+        }
+      }
+      if (lines.isNotEmpty) return lines.join('\n');
+    }
+    return _text(body['message']) ?? fallback;
+  }
+
+  String _idempotencyKey() {
+    const alphabet =
+        'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    final random = Random.secure();
+    return List.generate(
+      24,
+      (_) => alphabet[random.nextInt(alphabet.length)],
+    ).join();
   }
 
   /// Loads the first page of parties, replacing the current list.

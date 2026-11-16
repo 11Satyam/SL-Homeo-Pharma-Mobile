@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/attendance_format.dart';
+import '../core/theme.dart';
+import '../models/dashboard_data.dart';
 import '../models/party.dart';
 import '../providers/auth_provider.dart';
+import '../providers/collection_history_provider.dart';
 import '../providers/collection_provider.dart';
 import '../providers/party_provider.dart';
+import 'collection_history_page.dart';
 import 'expense_page.dart';
 
 class CollectionExpensePage extends StatefulWidget {
@@ -73,6 +77,7 @@ class _CollectionExpensePageState extends State<CollectionExpensePage> {
         setState(() => mode = modes.first);
       }
       _loadParties();
+      _loadHistory();
     });
   }
 
@@ -96,6 +101,20 @@ class _CollectionExpensePageState extends State<CollectionExpensePage> {
     );
     if (!mounted) return;
     setState(() => loadingParties = false);
+  }
+
+  Future<void> _loadHistory() async {
+    if (!mounted) return;
+    final auth = context.read<AuthProvider>();
+    final token = auth.token;
+    if (token == null) return;
+    await context.read<CollectionHistoryProvider>().fetch(
+      token: token,
+      tokenType: auth.loginResponse?.tokenType ?? 'Bearer',
+      clearStatus: true,
+      clearShop: true,
+      clearDates: true,
+    );
   }
 
   InputDecoration inputDecoration({required String hint, Widget? prefix}) {
@@ -228,6 +247,7 @@ class _CollectionExpensePageState extends State<CollectionExpensePage> {
     reference.clear();
     remarks.clear();
     _show(result.message);
+    await _loadHistory();
   }
 
   String _methodCode(String value) {
@@ -252,7 +272,7 @@ class _CollectionExpensePageState extends State<CollectionExpensePage> {
       backgroundColor: background,
       appBar: AppBar(
         title: const Text(
-          'Collection / Expense',
+          'Collection',
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         foregroundColor: Colors.white,
@@ -265,10 +285,30 @@ class _CollectionExpensePageState extends State<CollectionExpensePage> {
             ),
           ),
         ),
+        actions: [
+          TextButton.icon(
+            onPressed: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const CollectionHistoryPage(),
+                ),
+              );
+              if (mounted) await _loadHistory();
+            },
+            icon: const Icon(Icons.history_rounded, color: Colors.white),
+            label: const Text('History', style: TextStyle(color: Colors.white)),
+          ),
+        ],
       ),
       body: Stack(
         children: [
-          ListView(
+          RefreshIndicator(
+            color: primary,
+            onRefresh: () async {
+              await Future.wait([_loadParties(), _loadHistory()]);
+            },
+            child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Container(
@@ -532,7 +572,10 @@ class _CollectionExpensePageState extends State<CollectionExpensePage> {
               ),
             ),
           ],
+          const SizedBox(height: 22),
+          _historySection(),
         ],
+            ),
           ),
           if (context.watch<CollectionProvider>().submitting)
             const ColoredBox(
@@ -541,6 +584,111 @@ class _CollectionExpensePageState extends State<CollectionExpensePage> {
             ),
         ],
       ),
+    );
+  }
+
+  Widget _historySection() {
+    final history = context.watch<CollectionHistoryProvider>();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Collection History',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const CollectionHistoryPage(),
+                  ),
+                );
+                if (mounted) await _loadHistory();
+              },
+              child: const Text('View all'),
+            ),
+          ],
+        ),
+        if (history.loading && history.items.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 18),
+            child: Center(child: CircularProgressIndicator(color: primary)),
+          )
+        else if (history.items.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE4ECE4)),
+            ),
+            child: Text(
+              history.errorMessage ??
+                  'No collections yet. Save a collection to see history here.',
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
+          )
+        else ...[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            margin: const EdgeInsets.only(bottom: 10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE4ECE4)),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${history.total} entries',
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                Text(
+                  formatInr(history.totalAmount),
+                  style: const TextStyle(
+                    color: primary,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ...history.items.take(4).map((item) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: CollectionHistoryCard(
+                item: item,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          CollectionHistoryPage(highlightId: item.id),
+                    ),
+                  );
+                },
+              ),
+            );
+          }),
+        ],
+      ],
     );
   }
 

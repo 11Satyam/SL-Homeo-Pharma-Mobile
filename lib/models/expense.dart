@@ -134,8 +134,29 @@ extension ExpenseCategoryX on ExpenseCategory {
   }
 
   static ExpenseCategory? fromId(String? id) {
+    final key = (id ?? '').trim().toLowerCase();
+    if (key.isEmpty) return null;
+    switch (key) {
+      case 'food':
+      case 'hq':
+      case 'headquarters':
+        return ExpenseCategory.headquarters;
+      case 'fuel':
+      case 'ex_hq':
+      case 'ex-hq':
+      case 'exheadquarters':
+        return ExpenseCategory.exHeadquarters;
+      case 'travel':
+      case 'outstation':
+        return ExpenseCategory.outstation;
+      case 'phone':
+      case 'travel_allowance':
+        return ExpenseCategory.travel;
+      case 'other':
+        return ExpenseCategory.other;
+    }
     for (final value in ExpenseCategory.values) {
-      if (value.id == id) return value;
+      if (value.id == key) return value;
     }
     return null;
   }

@@ -11,6 +11,7 @@ import '../widgets/punch_slider.dart';
 import 'attendance_page.dart';
 import 'collection_expense_page.dart';
 import 'expense_page.dart';
+import 'new_order_page.dart';
 import 'order_page.dart';
 import 'party_page.dart';
 import 'route_page.dart';
@@ -192,7 +193,7 @@ class _DashboardBody extends StatelessWidget {
                   title: 'New Order',
                   subtitle: 'Create order',
                   icon: Icons.add_shopping_cart_rounded,
-                  page: const OrderPage(),
+                  page: const NewOrderPage(),
                   action: data.quickActions.newOrder,
                 ),
                 _Action(
@@ -234,7 +235,7 @@ class _DashboardBody extends StatelessWidget {
             const SizedBox(height: 20),
             Row(
               children: [
-                
+
                 Expanded(
                   child: _sectionTitle(
                     'Recent Orders',

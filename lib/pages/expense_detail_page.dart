@@ -1,22 +1,20 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/theme.dart';
 import '../models/dashboard_data.dart';
-import '../models/expense.dart';
-import '../providers/expense_provider.dart';
+import '../models/expense_record.dart';
+import '../providers/expense_history_provider.dart';
 import '../widgets/expense_status_chip.dart';
 
 class ExpenseDetailPage extends StatelessWidget {
   const ExpenseDetailPage({super.key, required this.expenseId});
 
-  final String expenseId;
+  final int expenseId;
 
   @override
   Widget build(BuildContext context) {
-    final item = context.watch<ExpenseProvider>().byId(expenseId);
+    final item = context.watch<ExpenseHistoryProvider>().byId(expenseId);
     if (item == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Expense Detail')),
@@ -53,27 +51,55 @@ class ExpenseDetailPage extends StatelessWidget {
                   children: [
                     CircleAvatar(
                       backgroundColor:
-                          item.category.accent.withValues(alpha: 0.12),
+                          item.categoryAccent.withValues(alpha: 0.12),
                       child: Icon(
-                        item.category.icon,
-                        color: item.category.accent,
+                        item.categoryIcon,
+                        color: item.categoryAccent,
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        item.category.title,
+                        item.categoryLabel,
                         style: const TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 16,
                         ),
                       ),
                     ),
-                    ExpenseStatusChip(status: item.status),
+                    ExpenseStatusChip(recordStatus: item.status),
                   ],
                 ),
                 const SizedBox(height: 16),
-                _moneyGrid(item),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.background,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Claimed Amount',
+                        style: TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        formatInr(item.amount),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 22,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -81,154 +107,41 @@ class ExpenseDetailPage extends StatelessWidget {
           _section(
             title: 'Claim Information',
             children: [
-              _line('Expense ID', item.id),
+              _line('Expense ID', '#${item.id}'),
+              _line('Category', item.categoryLabel),
               _line('Expense Date', _fmt(item.expenseDate)),
               _line('Submitted On', _fmt(item.submittedAt, withTime: true)),
-              _line('Description', item.description),
-              if (item.otherSubcategory != null)
-                _line('Subcategory', item.otherSubcategory!.label),
-              if (item.eligibleDays != null)
-                _line('Eligible Days', '${item.eligibleDays}'),
-              if (item.travelLocation != null)
-                _line('Travel Location', item.travelLocation!),
-              if (item.oneWayDistanceKm != null)
-                _line(
-                  'One-way Distance',
-                  '${item.oneWayDistanceKm!.toStringAsFixed(1)} KM',
-                ),
-              if (item.destination != null)
-                _line('Destination', item.destination!),
-              if (item.travelStart != null)
-                _line('Travel Start', _fmt(item.travelStart!)),
-              if (item.travelEnd != null)
-                _line('Travel End', _fmt(item.travelEnd!)),
-              if (item.startLocation != null)
-                _line('Starting Location', item.startLocation!),
-              if (item.endLocation != null)
-                _line('End Location', item.endLocation!),
-              if (item.approvedKm != null)
-                _line(
-                  'Approved KM',
-                  item.approvedKm!.toStringAsFixed(1),
-                ),
+              _line(
+                'Description',
+                item.description.isEmpty ? '—' : item.description,
+              ),
+              _line('Receipt', item.hasReceipt ? 'Attached' : 'Not attached'),
+              _line('Status', item.status.label),
+              if (item.reviewedAt != null)
+                _line('Reviewed On', _fmt(item.reviewedAt, withTime: true)),
+              if (item.reviewNote != null)
+                _line('Review Note', item.reviewNote!),
             ],
           ),
-          if (item.attachment != null) ...[
-            const SizedBox(height: 14),
-            _section(
-              title: 'Attachment',
-              children: [
-                Text(item.attachment!.name),
-                const SizedBox(height: 10),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image.file(
-                    File(item.attachment!.path),
-                    height: 180,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      height: 80,
-                      alignment: Alignment.center,
-                      color: const Color(0xFFF3F6F4),
-                      child: const Text('Attachment preview unavailable'),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-          if (item.policyNote != null) ...[
+          if (item.status == ExpenseRecordStatus.submitted) ...[
             const SizedBox(height: 14),
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFFE8F5E9),
+                color: const Color(0xFFFFF8E1),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFC8E6C9)),
+                border: Border.all(color: const Color(0xFFFFE082)),
               ),
-              child: Text(
-                item.policyNote!,
-                style: const TextStyle(
-                  color: Color(0xFF1B5E20),
+              child: const Text(
+                'This expense is submitted and waiting for company review. Approval is required before payment.',
+                style: TextStyle(
+                  color: Color(0xFF8D6E00),
                   fontSize: 12,
                   height: 1.35,
                 ),
               ),
             ),
           ],
-          if (item.status == ExpenseStatus.rejected &&
-              item.rejectionReason != null) ...[
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFEBEE),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Text(
-                'Rejected: ${item.rejectionReason}',
-                style: const TextStyle(color: Color(0xFFC62828)),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _moneyGrid(ExpenseEntry item) {
-    return Row(
-      children: [
-        Expanded(
-          child: _moneyTile('Claimed', formatInr(item.claimedAmount)),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _moneyTile(
-            'Approved',
-            item.status == ExpenseStatus.approved
-                ? formatInr(item.approvedAmount)
-                : '₹ 0.00',
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _moneyTile(
-            'Payable',
-            item.status == ExpenseStatus.approved
-                ? formatInr(item.payableAmount)
-                : '₹ 0.00',
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _moneyTile(String label, String value) {
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 11,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
-          ),
         ],
       ),
     );
@@ -284,7 +197,8 @@ class ExpenseDetailPage extends StatelessWidget {
     );
   }
 
-  String _fmt(DateTime date, {bool withTime = false}) {
+  String _fmt(DateTime? date, {bool withTime = false}) {
+    if (date == null) return '—';
     final day =
         '${date.day.toString().padLeft(2, '0')}/'
         '${date.month.toString().padLeft(2, '0')}/'

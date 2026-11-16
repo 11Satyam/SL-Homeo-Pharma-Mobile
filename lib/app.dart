@@ -5,9 +5,13 @@ import 'pages/splash_page.dart';
 import 'providers/attendance_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/cart_provider.dart';
+import 'providers/collection_history_provider.dart';
 import 'providers/collection_provider.dart';
 import 'providers/dashboard_provider.dart';
+import 'providers/expense_category_provider.dart';
+import 'providers/expense_history_provider.dart';
 import 'providers/expense_provider.dart';
+import 'providers/order_list_provider.dart';
 import 'providers/party_provider.dart';
 import 'providers/product_provider.dart';
 
@@ -23,7 +27,11 @@ class SLHomeoPharmaApp extends StatelessWidget {
       ChangeNotifierProvider(create: (_) => ProductProvider()),
       ChangeNotifierProvider(create: (_) => CartProvider()),
       ChangeNotifierProvider(create: (_) => CollectionProvider()),
+      ChangeNotifierProvider(create: (_) => CollectionHistoryProvider()),
       ChangeNotifierProvider(create: (_) => ExpenseProvider()),
+      ChangeNotifierProvider(create: (_) => ExpenseCategoryProvider()),
+      ChangeNotifierProvider(create: (_) => ExpenseHistoryProvider()),
+      ChangeNotifierProvider(create: (_) => OrderListProvider()),
     ],
     child: MaterialApp(
       title: 'SL HOMOEO PHARMA',
