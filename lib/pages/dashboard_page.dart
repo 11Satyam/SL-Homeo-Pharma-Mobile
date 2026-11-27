@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/attendance_format.dart';
+import '../core/responsive.dart';
 import '../models/dashboard_data.dart';
 import '../providers/attendance_provider.dart';
 import '../providers/auth_provider.dart';
@@ -70,7 +71,7 @@ class _DashboardPageState extends State<DashboardPage> {
             const LinearProgressIndicator(minHeight: 2),
           Expanded(
             child: data == null
-                ? (dashboard.loading
+                ? (dashboard.loading || dashboard.errorMessage == null
                       ? const DashboardSkeleton()
                       : _DashboardError(
                           message:
@@ -111,7 +112,9 @@ class _DashboardBody extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 600;
+        final wide = constraints.maxWidth >= Breakpoints.medium;
+        // Recent orders and deliveries sit side by side on large screens.
+        final twoColumn = constraints.maxWidth >= 900;
         final orders = data.ordersToday;
         final collections = data.collectionsToday;
         final expenses = data.expensesToday;
@@ -120,7 +123,13 @@ class _DashboardBody extends StatelessWidget {
 
         return ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.all(wide ? 24 : 16),
+          padding: centeredPadding(
+            constraints.maxWidth,
+            maxWidth: Breakpoints.wide,
+            horizontal: wide ? 24 : 16,
+            top: wide ? 24 : 16,
+            bottom: wide ? 24 : 16,
+          ),
           children: [
             _Header(data: data, status: status),
             if (error != null) ...[
@@ -130,13 +139,8 @@ class _DashboardBody extends StatelessWidget {
             const SizedBox(height: 12),
             _sectionTitle('Today at a glance', formatDayLabel(data.date)),
             const SizedBox(height: 12),
-            GridView.count(
-              crossAxisCount: wide ? 4 : 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              childAspectRatio: wide ? 1.15 : 1.18,
+            ResponsiveGrid(
+              columns: wide ? 4 : 2,
               children: [
                 _MetricCard(
                   title: 'Today Orders',
@@ -181,13 +185,10 @@ class _DashboardBody extends StatelessWidget {
             const SizedBox(height: 20),
             _sectionTitle('Quick Actions', 'Everything you need, one tap away'),
             const SizedBox(height: 14),
-            GridView.count(
-              crossAxisCount: wide ? 4 : 3,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: wide ? 1.15 : 0.78,
+            ResponsiveGrid(
+              columns: wide ? 6 : 3,
+              spacing: 10,
+              runSpacing: 10,
               children: [
                 _Action(
                   title: 'New Order',
@@ -233,67 +234,81 @@ class _DashboardBody extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 20),
-            Row(
-              children: [
-
-                Expanded(
-                  child: _sectionTitle(
-                    'Recent Orders',
-                    'Latest customer orders',
+            _twoColumn(
+              enabled: twoColumn && data.deliveries.isNotEmpty,
+              first: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _sectionTitle(
+                          'Recent Orders',
+                          'Latest customer orders',
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: data.quickActions.newOrder.enabled
+                            ? () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const OrderPage(),
+                                  ),
+                                );
+                              }
+                            : null,
+                        child: const Text(
+                          'View all',
+                          style: TextStyle(
+                            color: green,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                TextButton(
-                  onPressed: data.quickActions.newOrder.enabled
-                      ? () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const OrderPage(),
+                  const SizedBox(height: 12),
+                  if (data.recentOrders.isEmpty)
+                    const _EmptyPanel(
+                      icon: Icons.receipt_long_outlined,
+                      message: 'No orders for today',
+                    )
+                  else
+                    ...data.recentOrders.map(
+                      (order) => Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _OrderRow(
+                          party: order.title,
+                          amount: order.amount,
+                          status: order.status,
+                          icon: Icons.storefront_rounded,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              second: data.deliveries.isEmpty
+                  ? null
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _sectionTitle('Deliveries', 'Today\'s delivery list'),
+                        const SizedBox(height: 12),
+                        ...data.deliveries.map(
+                          (delivery) => Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: _OrderRow(
+                              party: delivery.title,
+                              amount: delivery.amount,
+                              status: delivery.status,
+                              icon: Icons.local_shipping_outlined,
                             ),
-                          );
-                        }
-                      : null,
-                  child: const Text(
-                    'View all',
-                    style: TextStyle(color: green, fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ],
+                          ),
+                        ),
+                      ],
+                    ),
             ),
-            const SizedBox(height: 12),
-            if (data.recentOrders.isEmpty)
-              const _EmptyPanel(
-                icon: Icons.receipt_long_outlined,
-                message: 'No orders for today',
-              )
-            else
-              ...data.recentOrders.map(
-                (order) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _OrderRow(
-                    party: order.title,
-                    amount: order.amount,
-                    status: order.status,
-                    icon: Icons.storefront_rounded,
-                  ),
-                ),
-              ),
-            if (data.deliveries.isNotEmpty) ...[
-              const SizedBox(height: 18),
-              _sectionTitle('Deliveries', 'Today\'s delivery list'),
-              const SizedBox(height: 12),
-              ...data.deliveries.map(
-                (delivery) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _OrderRow(
-                    party: delivery.title,
-                    amount: delivery.amount,
-                    status: delivery.status,
-                    icon: Icons.local_shipping_outlined,
-                  ),
-                ),
-              ),
-            ],
             const SizedBox(height: 20),
             Container(
               padding: const EdgeInsets.all(16),
@@ -338,6 +353,30 @@ class _DashboardBody extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+
+  /// Lays [first] and [second] side by side when [enabled], otherwise
+  /// stacks them.
+  Widget _twoColumn({
+    required bool enabled,
+    required Widget first,
+    Widget? second,
+  }) {
+    if (second == null) return first;
+    if (!enabled) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [first, const SizedBox(height: 18), second],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: first),
+        const SizedBox(width: 20),
+        Expanded(child: second),
+      ],
     );
   }
 
@@ -495,7 +534,7 @@ class _DashboardError extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(28),
         child: Column(
           mainAxisSize: MainAxisSize.min,

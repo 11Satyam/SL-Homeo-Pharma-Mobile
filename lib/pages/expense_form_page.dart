@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../core/responsive.dart';
 import '../core/theme.dart';
 import '../models/dashboard_data.dart';
 import '../models/expense.dart';
@@ -238,7 +239,12 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
             Form(
               key: _formKey,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                padding: centeredPadding(
+                  MediaQuery.sizeOf(context).width,
+                  maxWidth: Breakpoints.form,
+                  top: 16,
+                  bottom: 28,
+                ),
                 children: [
                   Container(
                     padding: const EdgeInsets.all(16),
@@ -252,8 +258,9 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
                     child: Row(
                       children: [
                         CircleAvatar(
-                          backgroundColor:
-                              AppColors.primary.withValues(alpha: 0.15),
+                          backgroundColor: AppColors.primary.withValues(
+                            alpha: 0.15,
+                          ),
                           child: const Icon(
                             Icons.category_rounded,
                             color: AppColors.primary,
@@ -506,8 +513,9 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
                     color: attachment == null
                         ? AppColors.textSecondary
                         : AppColors.textPrimary,
-                    fontWeight:
-                        attachment == null ? FontWeight.w400 : FontWeight.w600,
+                    fontWeight: attachment == null
+                        ? FontWeight.w400
+                        : FontWeight.w600,
                   ),
                 ),
               ),

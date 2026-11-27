@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import '../core/responsive.dart';
+import '../core/theme.dart';
 import '../models/cart.dart';
 import '../models/dashboard_data.dart';
 import '../models/party.dart';
@@ -175,6 +178,9 @@ class _NewOrderPageState extends State<NewOrderPage> {
       shopId: selected.id,
       productId: item.productId,
       qty: next,
+      discountPercent: item.discountPercent,
+      unitPrice: double.tryParse(item.price),
+      taxRate: double.tryParse(item.taxRate),
     );
     if (!mounted || result.success) return;
     _showMessage(result.message, error: true);
@@ -216,6 +222,8 @@ class _NewOrderPageState extends State<NewOrderPage> {
       productId: productId,
       qty: line.qty,
       discountPercent: percent,
+      unitPrice: double.tryParse(line.price),
+      taxRate: double.tryParse(line.taxRate),
     );
     if (!mounted || result.success) return;
     _showMessage(result.message, error: true);
@@ -349,85 +357,95 @@ class _NewOrderPageState extends State<NewOrderPage> {
         backgroundColor: Colors.white,
         insetPadding: const EdgeInsets.symmetric(horizontal: 28),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 28, 22, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 88,
-                height: 88,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFE8F5E9),
-                  shape: BoxShape.circle,
+        // Readable width on tablets; scrolls on short landscape screens.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(22, 28, 22, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 88,
+                  height: 88,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFE8F5E9),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.check_rounded,
+                    color: primaryGreen,
+                    size: 52,
+                  ),
                 ),
-                child: const Icon(
-                  Icons.check_rounded,
-                  color: primaryGreen,
-                  size: 52,
+                const SizedBox(height: 18),
+                const Text(
+                  'Order placed',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: AppText.heading,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 18),
-              const Text(
-                'Order placed',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.black54,
-                  height: 1.35,
+                const SizedBox(height: 8),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.black54,
+                    height: 1.35,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 18),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF4F8F4),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  children: [
-                    if (orderLabel != null) ...[
-                      _successRow('Order', orderLabel),
+                const SizedBox(height: 18),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF4F8F4),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    children: [
+                      if (orderLabel != null) ...[
+                        _successRow('Order', orderLabel),
+                        const SizedBox(height: 8),
+                      ],
+                      _successRow('Party', partyName),
                       const SizedBox(height: 8),
+                      _successRow('Products', '$products'),
+                      const SizedBox(height: 8),
+                      _successRow('Quantity', '$quantity'),
+                      const Divider(height: 18),
+                      _successRow('Total', total, emphasize: true),
                     ],
-                    _successRow('Party', partyName),
-                    const SizedBox(height: 8),
-                    _successRow('Products', '$products'),
-                    const SizedBox(height: 8),
-                    _successRow('Quantity', '$quantity'),
-                    const Divider(height: 18),
-                    _successRow('Total', total, emphasize: true),
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 18),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: FilledButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: primaryGreen,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: primaryGreen,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: const Text(
+                      'Done',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: AppText.heading,
+                      ),
                     ),
                   ),
-                  child: const Text(
-                    'Done',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
-                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -438,7 +456,13 @@ class _NewOrderPageState extends State<NewOrderPage> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(color: Colors.black54)),
+        Text(
+          label,
+          style: const TextStyle(
+            color: Colors.black54,
+            fontSize: AppText.subHeading,
+          ),
+        ),
         const SizedBox(width: 12),
         Expanded(
           child: Text(
@@ -446,7 +470,7 @@ class _NewOrderPageState extends State<NewOrderPage> {
             textAlign: TextAlign.end,
             style: TextStyle(
               fontWeight: emphasize ? FontWeight.w900 : FontWeight.w700,
-              fontSize: emphasize ? 16 : 14,
+              fontSize: emphasize ? AppText.heading : AppText.subHeading,
               color: emphasize ? darkGreen : Colors.black87,
             ),
           ),
@@ -462,12 +486,17 @@ class _NewOrderPageState extends State<NewOrderPage> {
     final lines = cart?.items ?? const <CartLine>[];
     final hasParty = party != null;
 
-    return Scaffold(
+    return AppText.scale(
+      context,
+      child: Scaffold(
       backgroundColor: pageBackground,
       appBar: AppBar(
         title: const Text(
           'New Order',
-          style: TextStyle(fontWeight: FontWeight.w800),
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: AppText.pageTitle,
+          ),
         ),
         foregroundColor: Colors.white,
         flexibleSpace: Container(
@@ -497,8 +526,8 @@ class _NewOrderPageState extends State<NewOrderPage> {
                     '${lines.length} item${lines.length == 1 ? '' : 's'}',
                     style: const TextStyle(
                       color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      fontSize: AppText.meta,
                     ),
                   ),
                 ),
@@ -519,7 +548,12 @@ class _NewOrderPageState extends State<NewOrderPage> {
             },
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+              padding: centeredPadding(
+                MediaQuery.sizeOf(context).width,
+                maxWidth: Breakpoints.content,
+                top: 14,
+                bottom: 28,
+              ),
               children: [
                 Container(
                   padding: const EdgeInsets.all(16),
@@ -542,7 +576,7 @@ class _NewOrderPageState extends State<NewOrderPage> {
                         'Party / Customer',
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
-                          fontSize: 15,
+                          fontSize: AppText.section,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -550,7 +584,7 @@ class _NewOrderPageState extends State<NewOrderPage> {
                         'Select a shop before adding products.',
                         style: TextStyle(
                           color: Colors.black54,
-                          fontSize: 12,
+                          fontSize: AppText.caption,
                         ),
                       ),
                       const SizedBox(height: 12),
@@ -566,7 +600,7 @@ class _NewOrderPageState extends State<NewOrderPage> {
                         'Order Items',
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
-                          fontSize: 17,
+                          fontSize: AppText.section,
                           color: darkGreen,
                         ),
                       ),
@@ -707,7 +741,7 @@ class _NewOrderPageState extends State<NewOrderPage> {
                                 'Grand total',
                                 style: TextStyle(
                                   fontWeight: FontWeight.w800,
-                                  fontSize: 16,
+                                  fontSize: AppText.section,
                                 ),
                               ),
                             ),
@@ -715,7 +749,7 @@ class _NewOrderPageState extends State<NewOrderPage> {
                               formatInr(cart.payableTotal),
                               style: const TextStyle(
                                 fontWeight: FontWeight.w900,
-                                fontSize: 20,
+                                fontSize: AppText.amountLarge,
                                 color: darkGreen,
                               ),
                             ),
@@ -729,7 +763,7 @@ class _NewOrderPageState extends State<NewOrderPage> {
                               'GST is included in these prices.',
                               style: TextStyle(
                                 color: Colors.black45,
-                                fontSize: 11,
+                                fontSize: AppText.meta,
                               ),
                             ),
                           ),
@@ -782,7 +816,7 @@ class _NewOrderPageState extends State<NewOrderPage> {
                             ? 'Submitting...'
                             : 'Submit Order',
                         style: const TextStyle(
-                          fontSize: 16,
+                          fontSize: AppText.button,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -809,6 +843,7 @@ class _NewOrderPageState extends State<NewOrderPage> {
             ),
         ],
       ),
+    ),
     );
   }
 
@@ -831,13 +866,19 @@ class _NewOrderPageState extends State<NewOrderPage> {
           const SizedBox(height: 12),
           Text(
             title,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            style: const TextStyle(
+              fontSize: AppText.section,
+              fontWeight: FontWeight.w800,
+            ),
           ),
           const SizedBox(height: 6),
           Text(
             subtitle,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.black54, fontSize: 13),
+            style: const TextStyle(
+              color: Colors.black54,
+              fontSize: AppText.body,
+            ),
           ),
         ],
       ),
@@ -848,9 +889,21 @@ class _NewOrderPageState extends State<NewOrderPage> {
     return Row(
       children: [
         Expanded(
-          child: Text(label, style: const TextStyle(color: Colors.black54)),
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: Colors.black54,
+              fontSize: AppText.body,
+            ),
+          ),
         ),
-        Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
+        Text(
+          value,
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: AppText.body,
+          ),
+        ),
       ],
     );
   }
@@ -916,7 +969,7 @@ class _CartItemCardState extends State<_CartItemCard> {
                         item.name,
                         style: const TextStyle(
                           fontWeight: FontWeight.w800,
-                          fontSize: 15,
+                          fontSize: AppText.title,
                         ),
                       ),
                       if (item.sku.isNotEmpty) ...[
@@ -925,7 +978,7 @@ class _CartItemCardState extends State<_CartItemCard> {
                           item.sku,
                           style: const TextStyle(
                             color: Colors.black45,
-                            fontSize: 11,
+                            fontSize: AppText.meta,
                           ),
                         ),
                       ],
@@ -985,17 +1038,25 @@ class _CartItemCardState extends State<_CartItemCard> {
                             ? '$percentLabel% off · ${formatInr(quote.finalUnit)}'
                             : 'Add offer',
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: AppText.caption,
                           fontWeight: FontWeight.w700,
                           color: darkGreen,
                         ),
                       ),
                     ),
-                    Text(
-                      formatInr(quote.lineTotal),
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: darkGreen,
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          formatInr(quote.lineTotal),
+                          maxLines: 1,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: AppText.amount,
+                            color: darkGreen,
+                          ),
+                        ),
                       ),
                     ),
                     Icon(
@@ -1031,7 +1092,7 @@ class _CartItemCardState extends State<_CartItemCard> {
                   item.issue!,
                   style: const TextStyle(
                     color: Color(0xFFC62828),
-                    fontSize: 12,
+                    fontSize: AppText.caption,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -1053,7 +1114,7 @@ class _CartItemCardState extends State<_CartItemCard> {
               label,
               style: TextStyle(
                 color: strong ? darkGreen : Colors.black54,
-                fontSize: strong ? 13 : 12,
+                fontSize: strong ? AppText.body : AppText.caption,
                 fontWeight: strong ? FontWeight.w800 : FontWeight.w500,
               ),
             ),
@@ -1062,7 +1123,7 @@ class _CartItemCardState extends State<_CartItemCard> {
             value,
             style: TextStyle(
               fontWeight: FontWeight.w800,
-              fontSize: strong ? 14 : 12,
+              fontSize: strong ? AppText.title : AppText.caption,
               color: strong ? darkGreen : Colors.black87,
             ),
           ),
@@ -1119,7 +1180,7 @@ class _QtyStepper extends StatelessWidget {
                 '$qty',
                 style: const TextStyle(
                   fontWeight: FontWeight.w800,
-                  fontSize: 15,
+                  fontSize: AppText.title,
                 ),
               ),
         const SizedBox(width: 6),
@@ -1133,7 +1194,10 @@ class _QtyStepper extends StatelessWidget {
           child: Text(
             '$unit × $price',
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.black54, fontSize: 12),
+            style: const TextStyle(
+              color: Colors.black54,
+              fontSize: AppText.caption,
+            ),
           ),
         ),
       ],
@@ -1216,7 +1280,10 @@ class _PartyField extends StatelessWidget {
                 child: selected == null
                     ? const Text(
                         'Tap to select party',
-                        style: TextStyle(color: Colors.black54),
+                        style: TextStyle(
+                          color: Colors.black54,
+                          fontSize: AppText.body,
+                        ),
                       )
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1224,7 +1291,10 @@ class _PartyField extends StatelessWidget {
                           Text(
                             selected.name,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w800),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: AppText.title,
+                            ),
                           ),
                           if (details.isNotEmpty)
                             Text(
@@ -1232,7 +1302,7 @@ class _PartyField extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: Colors.black54,
-                                fontSize: 12,
+                                fontSize: AppText.caption,
                               ),
                             ),
                         ],
@@ -1332,7 +1402,7 @@ class _PartyPickerSheetState extends State<_PartyPickerSheet> {
                   'Select Party / Customer',
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
-                    fontSize: 17,
+                    fontSize: AppText.heading,
                     color: darkGreen,
                   ),
                 ),

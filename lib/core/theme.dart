@@ -18,6 +18,34 @@ class AppColors {
   );
 }
 
+/// Shared type scale: heading 14 / sub-heading 12 / meta 10.
+class AppText {
+  static const double heading = 14;
+  static const double subHeading = 12;
+  static const double meta = 10;
+
+  // Aliases used across order / cart screens.
+  static const double pageTitle = heading;
+  static const double section = heading;
+  static const double title = heading;
+  static const double body = subHeading;
+  static const double caption = subHeading;
+  static const double amount = heading;
+  static const double amountLarge = heading;
+  static const double button = heading;
+  static const double chip = meta;
+
+  /// Keeps phone display-size settings from making order UIs look uneven.
+  static Widget scale(BuildContext context, {required Widget child}) {
+    final media = MediaQuery.of(context);
+    final factor = media.textScaler.scale(1).clamp(0.95, 1.05).toDouble();
+    return MediaQuery(
+      data: media.copyWith(textScaler: TextScaler.linear(factor)),
+      child: child,
+    );
+  }
+}
+
 // Keep AppTheme for backward-compat references still used in pages
 class AppTheme {
   static const green = AppColors.primary;

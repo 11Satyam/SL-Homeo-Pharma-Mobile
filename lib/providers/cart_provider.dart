@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../core/discount.dart';
 import '../models/cart.dart';
 
 class CartAddResult {
@@ -181,6 +182,8 @@ class CartProvider extends ChangeNotifier {
     required int productId,
     required int qty,
     double discountPercent = 0,
+    double? unitPrice,
+    double? taxRate,
     String? imageUrl,
   }) async {
     final safePercent = discountPercent.clamp(0, 100).toDouble();
@@ -197,21 +200,30 @@ class CartProvider extends ChangeNotifier {
         productId: productId,
         qty: existing.qty + qty,
         discountPercent: safePercent,
+        unitPrice: unitPrice ?? double.tryParse(existing.price),
+        taxRate: taxRate ?? double.tryParse(existing.taxRate),
       );
     }
     try {
+      final payload = _itemPayload(
+        shopId: shopId,
+        productId: productId,
+        qty: qty,
+        discountPercent: safePercent,
+        unitPrice: unitPrice,
+        taxRate: taxRate,
+      );
+      debugPrint('CART ADD POST $_itemsUri');
+      debugPrint('CART ADD body $payload');
       final response = await http
           .post(
             _itemsUri,
             headers: _headers(token, tokenType),
-            body: jsonEncode({
-              'shop_id': shopId,
-              'product_id': productId,
-              'qty': qty,
-              'discount_percent': safePercent,
-            }),
+            body: jsonEncode(payload),
           )
           .timeout(const Duration(seconds: 30));
+      debugPrint('CART ADD status ${response.statusCode}');
+      debugPrint('CART ADD response ${response.body}');
 
       final body = _decodeResponse(response.body);
       final message = body['message'] as String?;
@@ -220,6 +232,7 @@ class CartProvider extends ChangeNotifier {
           message ?? 'Could not add this product to the order.',
         );
       }
+      await load(token: token, tokenType: tokenType, shopId: shopId);
       return CartAddResult.success(message ?? 'Added to order.');
     } on TimeoutException {
       return const CartAddResult.failure(
@@ -245,28 +258,42 @@ class CartProvider extends ChangeNotifier {
     required int productId,
     required int qty,
     double? discountPercent,
+    double? unitPrice,
+    double? taxRate,
   }) async {
     if (qty < 1) {
       return const CartAddResult.failure('Quantity must be at least 1.');
     }
-    final safePercent = (discountPercent ?? this.discountPercent(shopId, productId))
-        .clamp(0, 100)
-        .toDouble();
+    final line = _line(shopId, productId);
+    final safePercent =
+        (discountPercent ?? this.discountPercent(shopId, productId))
+            .clamp(0, 100)
+            .toDouble();
     _discounts.putIfAbsent(shopId, () => {})[productId] = safePercent;
     updatingProductId = productId;
     notifyListeners();
     try {
+      final payload = _itemPayload(
+        shopId: shopId,
+        productId: productId,
+        qty: qty,
+        discountPercent: safePercent,
+        unitPrice: unitPrice ?? double.tryParse(line?.price ?? ''),
+        taxRate: taxRate ?? double.tryParse(line?.taxRate ?? ''),
+        includeProductId: false,
+      );
+      final uri = _itemsUri.replace(path: '${_itemsUri.path}/$productId');
+      debugPrint('CART UPDATE PATCH $uri');
+      debugPrint('CART UPDATE body $payload');
       final response = await http
           .patch(
-            _itemsUri.replace(path: '${_itemsUri.path}/$productId'),
+            uri,
             headers: _headers(token, tokenType),
-            body: jsonEncode({
-              'shop_id': shopId,
-              'qty': qty,
-              'discount_percent': safePercent,
-            }),
+            body: jsonEncode(payload),
           )
           .timeout(const Duration(seconds: 30));
+      debugPrint('CART UPDATE status ${response.statusCode}');
+      debugPrint('CART UPDATE response ${response.body}');
       final body = _decodeResponse(response.body);
       final message = body['message'] as String?;
       if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -343,10 +370,7 @@ class CartProvider extends ChangeNotifier {
     submitting = true;
     notifyListeners();
     try {
-      final payload = jsonEncode({
-        'shop_id': shopId,
-        'remarks': remarks,
-      });
+      final payload = jsonEncode(_checkoutPayload(shopId: shopId, remarks: remarks));
       final idempotencyKey = _idempotencyKey();
       debugPrint('CHECKOUT POST $_checkoutUri');
       debugPrint('CHECKOUT header Idempotency-Key $idempotencyKey');
@@ -445,6 +469,81 @@ class CartProvider extends ChangeNotifier {
     );
     this.shopId = shopId;
     errorMessage = null;
+  }
+
+  Map<String, dynamic> _itemPayload({
+    required int shopId,
+    required int productId,
+    required int qty,
+    required double discountPercent,
+    double? unitPrice,
+    double? taxRate,
+    bool includeProductId = true,
+  }) {
+    final payload = <String, dynamic>{
+      'shop_id': shopId,
+      'qty': qty,
+      'discount_percent': PriceQuote.round2(discountPercent.clamp(0, 100)),
+    };
+    if (includeProductId) {
+      payload['product_id'] = productId;
+    }
+
+    final price = unitPrice ?? 0;
+    final rate = taxRate ?? 0;
+    if (price > 0 || discountPercent > 0 || rate > 0) {
+      final pricing = DiscountPricing(
+        unitPrice: price,
+        taxRate: rate,
+        qty: qty,
+        discountPercent: discountPercent,
+      );
+      payload.addAll(pricing.toApiFields());
+    }
+    return payload;
+  }
+
+  Map<String, dynamic> _checkoutPayload({
+    required int shopId,
+    required String remarks,
+  }) {
+    final lines = cart?.items ?? const <CartLine>[];
+    final items = <Map<String, dynamic>>[];
+    var subtotal = 0.0;
+    var discountTotal = 0.0;
+    var taxTotal = 0.0;
+    var total = 0.0;
+
+    for (final line in lines) {
+      final percent = discountPercent(shopId, line.productId) > 0
+          ? discountPercent(shopId, line.productId)
+          : line.discountPercent;
+      final pricing = DiscountPricing(
+        unitPrice: double.tryParse(line.price) ?? 0,
+        taxRate: double.tryParse(line.taxRate) ?? 0,
+        qty: line.qty,
+        discountPercent: percent,
+      );
+      items.add({
+        'product_id': line.productId,
+        'qty': line.qty,
+        ...pricing.toApiFields(),
+      });
+      subtotal += pricing.subtotal;
+      discountTotal += pricing.discount;
+      taxTotal += pricing.tax;
+      total += pricing.total;
+    }
+
+    return {
+      'shop_id': shopId,
+      'remarks': remarks,
+      'discount_total': PriceQuote.round2(discountTotal).toStringAsFixed(2),
+      'subtotal': PriceQuote.round2(subtotal).toStringAsFixed(2),
+      'tax_total': PriceQuote.round2(taxTotal).toStringAsFixed(2),
+      'total': PriceQuote.round2(total).toStringAsFixed(2),
+      'items': items,
+    };
   }
 
   String _failureMessage(Map<String, dynamic> body, String fallback) {

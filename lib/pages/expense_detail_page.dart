@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/responsive.dart';
 import '../core/theme.dart';
 import '../models/dashboard_data.dart';
 import '../models/expense_record.dart';
@@ -35,7 +36,12 @@ class ExpenseDetailPage extends StatelessWidget {
         ),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: centeredPadding(
+          MediaQuery.sizeOf(context).width,
+          maxWidth: Breakpoints.content,
+          top: 16,
+          bottom: 16,
+        ),
         children: [
           Container(
             padding: const EdgeInsets.all(16),
@@ -50,8 +56,9 @@ class ExpenseDetailPage extends StatelessWidget {
                 Row(
                   children: [
                     CircleAvatar(
-                      backgroundColor:
-                          item.categoryAccent.withValues(alpha: 0.12),
+                      backgroundColor: item.categoryAccent.withValues(
+                        alpha: 0.12,
+                      ),
                       child: Icon(
                         item.categoryIcon,
                         color: item.categoryAccent,

@@ -57,24 +57,31 @@ class ShopCart {
 
   bool get hasLineDiscount => items.any((item) => item.discountPercent > 0);
 
+  DiscountPricing pricingFor(CartLine item) => DiscountPricing(
+    unitPrice: double.tryParse(item.price) ?? 0,
+    taxRate: double.tryParse(item.taxRate) ?? 0,
+    qty: item.qty,
+    discountPercent: item.discountPercent,
+  );
+
   String get payableBeforeDiscount {
     if (!hasLineDiscount) return total;
     return items
-        .fold<double>(0, (sum, item) => sum + item.quote.subtotalBefore)
+        .fold<double>(0, (sum, item) => sum + pricingFor(item).gross)
         .toStringAsFixed(2);
   }
 
   String get payableDiscount {
     if (!hasLineDiscount) return discountTotal;
     return items
-        .fold<double>(0, (sum, item) => sum + item.quote.discountAmount)
+        .fold<double>(0, (sum, item) => sum + pricingFor(item).discount)
         .toStringAsFixed(2);
   }
 
   String get payableTotal {
     if (!hasLineDiscount) return total;
     return items
-        .fold<double>(0, (sum, item) => sum + item.quote.lineTotal)
+        .fold<double>(0, (sum, item) => sum + pricingFor(item).total)
         .toStringAsFixed(2);
   }
 

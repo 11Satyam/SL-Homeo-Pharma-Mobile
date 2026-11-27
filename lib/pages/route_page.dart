@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/responsive.dart';
 import '../core/theme.dart';
 
 class RoutePage extends StatelessWidget {
@@ -7,7 +8,12 @@ class RoutePage extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('My Route')),
     body: ListView(
-      padding: const EdgeInsets.all(16),
+      padding: centeredPadding(
+        MediaQuery.sizeOf(context).width,
+        maxWidth: Breakpoints.content,
+        top: 16,
+        bottom: 16,
+      ),
       children: [
         Container(
           height: 210,

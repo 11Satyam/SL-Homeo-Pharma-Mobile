@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+
+import '../core/responsive.dart';
+import '../core/theme.dart';
 import '../models/product.dart';
 import '../providers/auth_provider.dart';
 import '../providers/product_provider.dart';
@@ -111,20 +114,29 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final twoColumn = screenWidth >= Breakpoints.expanded;
     final isUpdate = widget.initialQuantity > 0;
     final buttonLabel = quantity == 0
         ? (isUpdate ? 'Remove from Order' : 'Select Quantity')
-        : (isUpdate ? 'Update Order' : 'Add to Order');
+        : (isUpdate ? 'Update Order' : 'Add to Cart');
 
-    return Scaffold(
+    return AppText.scale(
+      context,
+      child: Scaffold(
       backgroundColor: background,
       appBar: AppBar(
         elevation: 0,
         foregroundColor: Colors.white,
         title: const Text(
           'Product Details',
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 19),
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: AppText.heading,
+          ),
         ),
+        iconTheme: const IconThemeData(size: 20),
+        actionsIconTheme: const IconThemeData(size: 20),
         flexibleSpace: Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
@@ -138,7 +150,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
           IconButton(
             tooltip: 'Refresh',
             onPressed: loading ? null : _load,
-            icon: const Icon(Icons.refresh_rounded),
+            icon: const Icon(Icons.refresh_rounded, size: 20),
           ),
         ],
       ),
@@ -151,17 +163,33 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
           children: [
             if (loading) const LinearProgressIndicator(minHeight: 2),
             _header(),
-            if (errorMessage != null) _errorBanner(errorMessage!),
+            if (errorMessage != null)
+              MaxWidthBox(child: _errorBanner(errorMessage!)),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _priceCard(),
-                  const SizedBox(height: 14),
-                  _detailsCard(),
-                ],
+              // Pricing and details sit side by side on tablets.
+              padding: centeredPadding(
+                screenWidth,
+                maxWidth: twoColumn ? Breakpoints.wide : Breakpoints.content,
+                top: 16,
+                bottom: 24,
               ),
+              child: twoColumn
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: _priceCard()),
+                        const SizedBox(width: 16),
+                        Expanded(child: _detailsCard()),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _priceCard(),
+                        const SizedBox(height: 14),
+                        _detailsCard(),
+                      ],
+                    ),
             ),
           ],
         ),
@@ -169,7 +197,12 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       bottomNavigationBar: SafeArea(
         top: false,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          padding: centeredPadding(
+            screenWidth,
+            maxWidth: Breakpoints.content,
+            top: 12,
+            bottom: 12,
+          ),
           decoration: BoxDecoration(
             color: Colors.white,
             boxShadow: [
@@ -192,7 +225,10 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                       children: [
                         const Text(
                           'Line total',
-                          style: TextStyle(fontSize: 11, color: muted),
+                          style: TextStyle(
+                            fontSize: AppText.meta,
+                            color: muted,
+                          ),
                         ),
                         const SizedBox(height: 2),
                         FittedBox(
@@ -201,7 +237,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                           child: Text(
                             _money(product.priceInclTax * quantity),
                             style: const TextStyle(
-                              fontSize: 20,
+                              fontSize: AppText.heading,
                               fontWeight: FontWeight.w800,
                               color: darkGreen,
                             ),
@@ -219,15 +255,15 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   'This product is currently not available',
                   style: TextStyle(
                     color: red,
-                    fontSize: 13,
+                    fontSize: AppText.subHeading,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               SizedBox(
                 width: double.infinity,
-                height: 50,
+                height: 44,
                 child: FilledButton.icon(
                   onPressed: !product.inStock || (quantity == 0 && !isUpdate)
                       ? null
@@ -236,16 +272,20 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                     quantity == 0 && isUpdate
                         ? Icons.remove_shopping_cart_outlined
                         : Icons.add_shopping_cart_rounded,
+                    size: 18,
                   ),
                   label: Text(
                     buttonLabel,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: AppText.subHeading,
+                    ),
                   ),
                   style: FilledButton.styleFrom(
                     backgroundColor: quantity == 0 && isUpdate ? red : green,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                   ),
                 ),
@@ -254,54 +294,55 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
           ),
         ),
       ),
+    ),
     );
   }
 
   Widget _header() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 26),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           colors: [green, darkGreen],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
       ),
       child: Column(
         children: [
           Container(
-            width: 96,
-            height: 96,
+            width: 64,
+            height: 64,
             decoration: BoxDecoration(
               color: Colors.white,
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.15),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8),
+                  color: Colors.black.withValues(alpha: 0.12),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
                 ),
               ],
             ),
-            child: const Icon(Icons.medication_rounded, size: 50, color: green),
+            child: const Icon(Icons.medication_rounded, size: 30, color: green),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
           Text(
             product.name,
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 21,
+              fontSize: AppText.heading,
               fontWeight: FontWeight.w800,
               height: 1.25,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Wrap(
             alignment: WrapAlignment.center,
-            spacing: 8,
-            runSpacing: 8,
+            spacing: 6,
+            runSpacing: 6,
             children: [
               if (product.category.isNotEmpty)
                 _headerChip(Icons.category_outlined, product.category),
@@ -315,23 +356,27 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
   Widget _headerChip(IconData icon, String label) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: Colors.white),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+          Icon(icon, size: 12, color: Colors.white),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: AppText.meta,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -357,22 +402,22 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       icon = Icons.error_rounded;
     }
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 5),
+          Icon(icon, size: 12, color: color),
+          const SizedBox(width: 4),
           Text(
             label,
             style: TextStyle(
               color: color,
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
+              fontSize: AppText.meta,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],
@@ -382,25 +427,29 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
   Widget _errorBanner(String message) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
       decoration: BoxDecoration(
         color: const Color(0xFFFFF3F3),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0xFFF5C9C9)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.wifi_off_rounded, color: red, size: 20),
-          const SizedBox(width: 10),
+          const Icon(Icons.wifi_off_rounded, color: red, size: 16),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
               '$message\nShowing saved details.',
-              style: const TextStyle(color: red, fontSize: 12),
+              style: const TextStyle(color: red, fontSize: AppText.meta),
             ),
           ),
           TextButton(
             onPressed: _load,
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              textStyle: const TextStyle(fontSize: AppText.subHeading),
+            ),
             child: const Text('Retry', style: TextStyle(color: red)),
           ),
         ],
@@ -410,16 +459,16 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
   Widget _card({required String title, required Widget child}) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.025),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
@@ -429,12 +478,12 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
           Text(
             title,
             style: const TextStyle(
-              fontSize: 15,
+              fontSize: AppText.heading,
               fontWeight: FontWeight.w800,
               color: ink,
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           child,
         ],
       ),
@@ -457,7 +506,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                       TextSpan(
                         text: _money(product.priceInclTax),
                         style: const TextStyle(
-                          fontSize: 26,
+                          fontSize: AppText.heading,
                           fontWeight: FontWeight.w900,
                           color: green,
                         ),
@@ -465,45 +514,48 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                       if (product.unit.isNotEmpty)
                         TextSpan(
                           text: ' / ${product.unit}',
-                          style: const TextStyle(fontSize: 13, color: muted),
+                          style: const TextStyle(
+                            fontSize: AppText.meta,
+                            color: muted,
+                          ),
                         ),
                     ],
                   ),
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
                   color: const Color(0xFFEAF5EB),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(7),
                 ),
                 child: const Text(
                   'incl. GST',
                   style: TextStyle(
                     color: darkGreen,
-                    fontSize: 11,
+                    fontSize: AppText.meta,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: const Color(0xFFF6FAF6),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Column(
               children: [
                 _priceRow('Selling price', _money(product.sellingPrice)),
-                const SizedBox(height: 9),
+                const SizedBox(height: 8),
                 _priceRow(
                   'GST (${_rate(product.taxRate)}%)',
                   '+ ${_money(taxAmount)}',
                 ),
-                const Divider(height: 22),
+                const Divider(height: 18),
                 _priceRow(
                   'Price incl. GST',
                   _money(product.priceInclTax),
@@ -526,7 +578,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             style: TextStyle(
               color: bold ? ink : Colors.black54,
               fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
-              fontSize: 13,
+              fontSize: AppText.subHeading,
             ),
           ),
         ),
@@ -535,7 +587,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
           style: TextStyle(
             color: bold ? darkGreen : ink,
             fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
-            fontSize: bold ? 15 : 13,
+            fontSize: AppText.subHeading,
           ),
         ),
       ],
@@ -553,7 +605,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             tooltip: 'Copy SKU',
             visualDensity: VisualDensity.compact,
             onPressed: _copySku,
-            icon: const Icon(Icons.copy_rounded, size: 18, color: green),
+            icon: const Icon(Icons.copy_rounded, size: 14, color: green),
           ),
         ),
       if (product.category.isNotEmpty)
@@ -605,23 +657,26 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     Widget? trailing,
   }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
           Container(
-            width: 34,
-            height: 34,
+            width: 28,
+            height: 28,
             decoration: BoxDecoration(
               color: const Color(0xFFEAF5EB),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(8),
             ),
-            child: Icon(icon, size: 18, color: green),
+            child: Icon(icon, size: 14, color: green),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(color: Colors.black54, fontSize: 13),
+              style: const TextStyle(
+                color: Colors.black54,
+                fontSize: AppText.subHeading,
+              ),
             ),
           ),
           Flexible(
@@ -631,7 +686,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
               style: TextStyle(
                 color: valueColor ?? ink,
                 fontWeight: FontWeight.w700,
-                fontSize: 13,
+                fontSize: AppText.subHeading,
               ),
             ),
           ),
@@ -648,14 +703,18 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   }) {
     return Material(
       color: enabled ? green : const Color(0xFFDCE4DC),
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(8),
       child: InkWell(
         onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(8),
         child: SizedBox(
-          width: 38,
-          height: 38,
-          child: Icon(icon, color: enabled ? Colors.white : Colors.grey),
+          width: 32,
+          height: 32,
+          child: Icon(
+            icon,
+            size: 16,
+            color: enabled ? Colors.white : Colors.grey,
+          ),
         ),
       ),
     );
@@ -663,10 +722,10 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
   Widget _quantityControl() {
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: const Color(0xFFF0F7F0),
-        borderRadius: BorderRadius.circular(13),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: const Color(0xFFDCE9DD)),
       ),
       child: Row(
@@ -677,25 +736,30 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             enabled: quantity > 0,
             onTap: () => _setQuantity(quantity - 1),
           ),
+          const SizedBox(width: 10),
           SizedBox(
-            width: 56,
+            width: 48,
             child: TextField(
               controller: quantityController,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               textAlign: TextAlign.center,
               maxLength: maxQuantity.toString().length,
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+              style: const TextStyle(
+                fontSize: AppText.heading,
+                fontWeight: FontWeight.w800,
+              ),
               decoration: const InputDecoration(
                 counterText: '',
                 border: InputBorder.none,
                 isDense: true,
-                contentPadding: EdgeInsets.symmetric(vertical: 8),
+                contentPadding: EdgeInsets.symmetric(vertical: 6),
               ),
               onChanged: (value) =>
                   setState(() => quantity = int.tryParse(value) ?? 0),
             ),
           ),
+          const SizedBox(width: 10),
           _quantityButton(
             icon: Icons.add_rounded,
             enabled: quantity < maxQuantity,

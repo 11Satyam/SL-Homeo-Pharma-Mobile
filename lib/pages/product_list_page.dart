@@ -6,6 +6,10 @@ import 'package:provider/provider.dart';
 
 import '../core/discount.dart';
 
+import '../core/responsive.dart';
+
+import '../core/theme.dart';
+
 import '../models/product.dart';
 
 import '../providers/auth_provider.dart';
@@ -218,6 +222,10 @@ class _ProductListPageState extends State<ProductListPage> {
             'category': product.category,
 
             'price': product.priceInclTax,
+
+            'sellingPrice': product.sellingPrice,
+
+            'taxRate': product.taxRate,
 
             'discountPercent': quote.percent,
 
@@ -476,6 +484,10 @@ class _ProductListPageState extends State<ProductListPage> {
 
         discountPercent: item['discountPercent'] as double,
 
+        unitPrice: (item['sellingPrice'] as num?)?.toDouble(),
+
+        taxRate: (item['taxRate'] as num?)?.toDouble(),
+
         imageUrl: item['imageUrl'] as String?,
 
       );
@@ -537,21 +549,28 @@ class _ProductListPageState extends State<ProductListPage> {
           final savings = totalDiscount;
           final payable = totalAmount;
 
-          return SafeArea(
+          // Short screens (landscape): the whole sheet scrolls.
+          final compact = MediaQuery.sizeOf(sheetContext).height < 500;
+
+          return AppText.scale(
+            sheetContext,
+            child: SafeArea(
             child: Container(
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.88,
               ),
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
               decoration: const BoxDecoration(
                 color: Color(0xFFF7FAF7),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
               ),
-              child: Column(
+              child: _sheetScroll(
+                compact: compact,
+                child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   _sheetHandle(),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       const Expanded(
@@ -561,15 +580,18 @@ class _ProductListPageState extends State<ProductListPage> {
                             Text(
                               'Your Order Cart',
                               style: TextStyle(
-                                fontSize: 21,
-                                fontWeight: FontWeight.w900,
+                                fontSize: AppText.heading,
+                                fontWeight: FontWeight.w800,
                                 color: ink,
                               ),
                             ),
-                            SizedBox(height: 3),
+                            SizedBox(height: 2),
                             Text(
                               'Review products and savings',
-                              style: TextStyle(fontSize: 12, color: muted),
+                              style: TextStyle(
+                                fontSize: AppText.subHeading,
+                                color: muted,
+                              ),
                             ),
                           ],
                         ),
@@ -577,104 +599,140 @@ class _ProductListPageState extends State<ProductListPage> {
                       _pill('${items.length} products'),
                     ],
                   ),
-                  const SizedBox(height: 14),
-                  Flexible(
+                  const SizedBox(height: 12),
+                  _sheetBody(
+                    compact: compact,
                     child: items.isEmpty
-                        ? const Center(child: Text('Your cart is empty'))
+                        ? const Center(
+                            child: Text(
+                              'Your cart is empty',
+                              style: TextStyle(fontSize: AppText.subHeading),
+                            ),
+                          )
                         : ListView.separated(
                             shrinkWrap: true,
+                            physics: compact
+                                ? const NeverScrollableScrollPhysics()
+                                : null,
                             itemCount: items.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 10),
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 8),
                             itemBuilder: (_, index) {
                               final item = items[index];
                               final id = item['id'] as int;
                               final qty = item['qty'] as int;
-                              final originalUnit = (item['price'] as num).toDouble();
-                              final finalUnit = (item['finalUnit'] as num).toDouble();
-                              final lineTotal = (item['total'] as num).toDouble();
-                              final discountPercent = (item['discountPercent'] as num).toDouble();
+                              final originalUnit =
+                                  (item['price'] as num).toDouble();
+                              final finalUnit =
+                                  (item['finalUnit'] as num).toDouble();
+                              final lineTotal =
+                                  (item['total'] as num).toDouble();
+                              final discountPercent =
+                                  (item['discountPercent'] as num).toDouble();
+                              final hasDiscount = discountPercent > 0;
                               final originalLine = originalUnit * qty;
                               final saved = originalLine - lineTotal;
 
                               return Container(
-                                padding: const EdgeInsets.all(12),
+                                padding: const EdgeInsets.all(10),
                                 decoration: BoxDecoration(
                                   color: Colors.white,
-                                  borderRadius: BorderRadius.circular(17),
-                                  border: Border.all(color: const Color(0xFFE4ECE4)),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: const Color(0xFFE4ECE4),
+                                  ),
                                 ),
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     ProductThumb(
                                       imageUrl: item['imageUrl'] as String?,
-                                      size: 52,
+                                      size: 44,
                                     ),
-                                    const SizedBox(width: 11),
+                                    const SizedBox(width: 10),
                                     Expanded(
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             item['name'] as String,
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
                                             style: const TextStyle(
-                                              fontSize: 13,
+                                              fontSize: AppText.heading,
                                               fontWeight: FontWeight.w800,
                                               color: ink,
                                             ),
                                           ),
-                                          const SizedBox(height: 5),
+                                          const SizedBox(height: 4),
                                           Wrap(
-                                            spacing: 7,
-                                            runSpacing: 5,
-                                            crossAxisAlignment: WrapCrossAlignment.center,
+                                            spacing: 6,
+                                            runSpacing: 4,
+                                            crossAxisAlignment:
+                                                WrapCrossAlignment.center,
                                             children: [
-                                              Text(
-                                                '₹${originalUnit.toStringAsFixed(2)}',
-                                                style: const TextStyle(
-                                                  fontSize: 11,
-                                                  color: muted,
-                                                  decoration: TextDecoration.lineThrough,
+                                              if (hasDiscount)
+                                                Text(
+                                                  '₹${originalUnit.toStringAsFixed(2)}',
+                                                  style: const TextStyle(
+                                                    fontSize: AppText.meta,
+                                                    color: muted,
+                                                    decoration: TextDecoration
+                                                        .lineThrough,
+                                                  ),
                                                 ),
-                                              ),
                                               Text(
-                                                '₹${finalUnit.toStringAsFixed(2)} / unit',
+                                                hasDiscount
+                                                    ? '₹${finalUnit.toStringAsFixed(2)} / unit'
+                                                    : '₹${originalUnit.toStringAsFixed(2)} / unit',
                                                 style: const TextStyle(
-                                                  fontSize: 12,
+                                                  fontSize: AppText.subHeading,
                                                   fontWeight: FontWeight.w800,
                                                   color: darkGreen,
                                                 ),
                                               ),
-                                              if (discountPercent > 0)
+                                              if (hasDiscount)
                                                 Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                    horizontal: 6,
+                                                    vertical: 2,
+                                                  ),
                                                   decoration: BoxDecoration(
-                                                    color: const Color(0xFFE8F5E9),
-                                                    borderRadius: BorderRadius.circular(20),
+                                                    color: const Color(
+                                                      0xFFE8F5E9,
+                                                    ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                      14,
+                                                    ),
                                                   ),
                                                   child: Text(
                                                     '${discountPercent.toStringAsFixed(discountPercent % 1 == 0 ? 0 : 2)}% OFF',
                                                     style: const TextStyle(
                                                       color: darkGreen,
-                                                      fontSize: 9,
-                                                      fontWeight: FontWeight.w900,
+                                                      fontSize: AppText.meta,
+                                                      fontWeight:
+                                                          FontWeight.w800,
                                                     ),
                                                   ),
                                                 ),
                                             ],
                                           ),
-                                          const SizedBox(height: 5),
+                                          const SizedBox(height: 4),
                                           Text(
                                             '$qty ${item['unit']} × ₹${finalUnit.toStringAsFixed(2)}',
-                                            style: const TextStyle(fontSize: 11, color: muted),
+                                            style: const TextStyle(
+                                              fontSize: AppText.meta,
+                                              color: muted,
+                                            ),
                                           ),
-                                          if (saved > 0)
+                                          if (hasDiscount && saved > 0)
                                             Text(
                                               'You save ₹${saved.toStringAsFixed(2)}',
                                               style: const TextStyle(
-                                                fontSize: 10,
+                                                fontSize: AppText.meta,
                                                 color: Color(0xFF2E7D32),
                                                 fontWeight: FontWeight.w700,
                                               ),
@@ -684,13 +742,24 @@ class _ProductListPageState extends State<ProductListPage> {
                                     ),
                                     const SizedBox(width: 6),
                                     Column(
-                                      crossAxisAlignment: CrossAxisAlignment.end,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.end,
                                       children: [
+                                        if (hasDiscount)
+                                          Text(
+                                            '₹${originalLine.toStringAsFixed(2)}',
+                                            style: const TextStyle(
+                                              fontSize: AppText.meta,
+                                              color: muted,
+                                              decoration:
+                                                  TextDecoration.lineThrough,
+                                            ),
+                                          ),
                                         Text(
                                           '₹${lineTotal.toStringAsFixed(2)}',
                                           style: const TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w900,
+                                            fontSize: AppText.heading,
+                                            fontWeight: FontWeight.w800,
                                             color: darkGreen,
                                           ),
                                         ),
@@ -702,15 +771,19 @@ class _ProductListPageState extends State<ProductListPage> {
                                               selectedProducts.remove(id);
                                               quantities.remove(id);
                                               discounts.remove(id);
-                                              quantityControllers.remove(id)?.dispose();
-                                              discountControllers.remove(id)?.dispose();
+                                              quantityControllers
+                                                  .remove(id)
+                                                  ?.dispose();
+                                              discountControllers
+                                                  .remove(id)
+                                                  ?.dispose();
                                             });
                                             setSheetState(() {});
                                           },
                                           icon: const Icon(
                                             Icons.delete_outline_rounded,
                                             color: Color(0xFFCC3D3D),
-                                            size: 20,
+                                            size: 18,
                                           ),
                                         ),
                                       ],
@@ -721,27 +794,32 @@ class _ProductListPageState extends State<ProductListPage> {
                             },
                           ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(15),
+                    padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: const Color(0xFFE4ECE4)),
                     ),
                     child: Column(
                       children: [
                         _totalRow('Total quantity', '$totalQuantity'),
-                        const SizedBox(height: 9),
-                        _totalRow('Subtotal', '₹${subtotal.toStringAsFixed(2)}'),
-                        const SizedBox(height: 9),
+                        const SizedBox(height: 8),
                         _totalRow(
-                          'Total discount savings',
-                          '− ₹${savings.toStringAsFixed(2)}',
+                          'Subtotal',
+                          '₹${subtotal.toStringAsFixed(2)}',
                         ),
+                        if (savings > 0) ...[
+                          const SizedBox(height: 8),
+                          _totalRow(
+                            'Total discount savings',
+                            '− ₹${savings.toStringAsFixed(2)}',
+                          ),
+                        ],
                         const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 11),
+                          padding: EdgeInsets.symmetric(vertical: 8),
                           child: Divider(height: 1),
                         ),
                         Row(
@@ -749,13 +827,17 @@ class _ProductListPageState extends State<ProductListPage> {
                             const Expanded(
                               child: Text(
                                 'Payable Total',
-                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: ink),
+                                style: TextStyle(
+                                  fontSize: AppText.heading,
+                                  fontWeight: FontWeight.w800,
+                                  color: ink,
+                                ),
                               ),
                             ),
                             Text(
                               '₹${payable.toStringAsFixed(2)}',
                               style: const TextStyle(
-                                fontSize: 21,
+                                fontSize: AppText.heading,
                                 fontWeight: FontWeight.w900,
                                 color: darkGreen,
                               ),
@@ -763,25 +845,29 @@ class _ProductListPageState extends State<ProductListPage> {
                           ],
                         ),
                         if (savings > 0) ...[
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 8),
                           Container(
                             width: double.infinity,
-                            padding: const EdgeInsets.all(10),
+                            padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
                               color: const Color(0xFFEAF6EC),
-                              borderRadius: BorderRadius.circular(11),
+                              borderRadius: BorderRadius.circular(10),
                             ),
                             child: Row(
                               children: [
-                                const Icon(Icons.celebration_rounded, color: green, size: 17),
-                                const SizedBox(width: 7),
+                                const Icon(
+                                  Icons.celebration_rounded,
+                                  color: green,
+                                  size: 14,
+                                ),
+                                const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(
                                     'Customer saves ₹${savings.toStringAsFixed(2)} on this order',
                                     style: const TextStyle(
                                       color: darkGreen,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
+                                      fontSize: AppText.meta,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                 ),
@@ -792,10 +878,10 @@ class _ProductListPageState extends State<ProductListPage> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 13),
+                  const SizedBox(height: 10),
                   SizedBox(
                     width: double.infinity,
-                    height: 52,
+                    height: 44,
                     child: FilledButton.icon(
                       onPressed: submitting || items.isEmpty
                           ? null
@@ -803,28 +889,45 @@ class _ProductListPageState extends State<ProductListPage> {
                               Navigator.pop(sheetContext);
                               addToOrder();
                             },
-                      icon: const Icon(Icons.add_shopping_cart_rounded),
+                      icon: const Icon(
+                        Icons.add_shopping_cart_rounded,
+                        size: 18,
+                      ),
                       label: const Text(
-                        'Add to Order',
-                        style: TextStyle(fontWeight: FontWeight.w900),
+                        'Add to Cart',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: AppText.subHeading,
+                        ),
                       ),
                       style: FilledButton.styleFrom(
                         backgroundColor: green,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(15),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                       ),
                     ),
                   ),
                 ],
               ),
+              ),
             ),
+          ),
           );
         },
       ),
     );
   }
+
+  /// On short screens (landscape) the whole cart sheet scrolls.
+  Widget _sheetScroll({required bool compact, required Widget child}) =>
+      compact ? SingleChildScrollView(child: child) : child;
+
+  /// The cart list fills the sheet normally; on short screens it lays out
+  /// at full height inside the sheet's scroll view.
+  Widget _sheetBody({required bool compact, required Widget child}) =>
+      compact ? child : Flexible(child: child);
 
   Widget _sheetHandle() => Center(
 
@@ -847,75 +950,42 @@ class _ProductListPageState extends State<ProductListPage> {
   );
 
   Widget _pill(String text) => Container(
-
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
     decoration: BoxDecoration(
-
       color: const Color(0xFFEAF5EB),
-
-      borderRadius: BorderRadius.circular(20),
-
+      borderRadius: BorderRadius.circular(16),
     ),
-
     child: Text(
-
       text,
-
       style: const TextStyle(
-
         color: darkGreen,
-
         fontWeight: FontWeight.w700,
-
-        fontSize: 12,
-
+        fontSize: AppText.meta,
       ),
-
     ),
-
   );
 
   Widget _totalRow(String label, String value, {bool bold = false}) => Row(
-
     children: [
-
       Expanded(
-
         child: Text(
-
           label,
-
           style: TextStyle(
-
             color: bold ? ink : Colors.black54,
-
             fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
-
+            fontSize: AppText.subHeading,
           ),
-
         ),
-
       ),
-
       Text(
-
         value,
-
         style: TextStyle(
-
           color: bold ? darkGreen : ink,
-
           fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
-
-          fontSize: bold ? 17 : 13,
-
+          fontSize: AppText.subHeading,
         ),
-
       ),
-
     ],
-
   );
 
   Widget _quantityButton({
@@ -1680,140 +1750,95 @@ class _ProductListPageState extends State<ProductListPage> {
 
       : rate.toStringAsFixed(2);
 
-  Widget _buildBody(ProductProvider provider) {
-
+  /// Product list slivers: centered state messages, or card rows that use
+  /// two or three columns on tablets.
+  List<Widget> _productSlivers(ProductProvider provider, double width) {
     final products = provider.products;
 
     if (products.isEmpty) {
-
+      final Widget state;
       if (provider.loading) {
-
-        return const Center(child: CircularProgressIndicator(color: green));
-
-      }
-
-      final error = provider.errorMessage;
-
-      return Center(
-
-        child: Padding(
-
+        state = const CircularProgressIndicator(color: green);
+      } else {
+        final error = provider.errorMessage;
+        state = Padding(
           padding: const EdgeInsets.all(24),
-
           child: Column(
-
             mainAxisSize: MainAxisSize.min,
-
             children: [
-
               Icon(
-
                 error == null
-
                     ? Icons.search_off_rounded
-
                     : Icons.wifi_off_rounded,
-
                 size: 44,
-
                 color: error == null ? Colors.grey.shade400 : Colors.redAccent,
-
               ),
-
               const SizedBox(height: 8),
-
               Text(
-
                 error ?? 'No products found',
-
                 textAlign: TextAlign.center,
-
                 style: const TextStyle(fontWeight: FontWeight.w600),
-
               ),
-
               if (error != null) ...[
-
                 const SizedBox(height: 10),
-
                 TextButton.icon(
-
                   onPressed: _fetch,
-
                   icon: const Icon(Icons.refresh, color: green),
-
                   label: const Text('Retry', style: TextStyle(color: green)),
-
                 ),
-
               ],
-
             ],
-
           ),
-
-        ),
-
-      );
-
+        );
+      }
+      return [
+        SliverFillRemaining(hasScrollBody: false, child: Center(child: state)),
+      ];
     }
 
-    return RefreshIndicator(
-
-      color: green,
-
-      onRefresh: _fetch,
-
-      child: ListView.builder(
-
-        controller: scrollController,
-
-        physics: const AlwaysScrollableScrollPhysics(),
-
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
-
-        itemCount: products.length + (provider.loadingMore ? 1 : 0),
-
-        itemBuilder: (context, index) {
-
-          if (index >= products.length) {
-
-            return const Padding(
-
-              padding: EdgeInsets.all(16),
-
-              child: Center(
-
-                child: SizedBox(
-
-                  width: 22,
-
-                  height: 22,
-
-                  child: CircularProgressIndicator(
-
-                    strokeWidth: 2.4,
-
-                    color: green,
-
-                  ),
-
-                ),
-
-              ),
-
-            );
-
-          }
-
-          return _productCard(products[index]);
-
-        },
-
-      ),
-
+    final padding = centeredPadding(
+      width,
+      maxWidth: Breakpoints.wide,
+      horizontal: 12,
+      top: 4,
+      bottom: 16,
     );
-
+    final columns = listColumnsFor(width - padding.horizontal);
+    final rows = (products.length / columns).ceil();
+    return [
+      SliverPadding(
+        padding: padding,
+        sliver: SliverList.builder(
+          itemCount: rows + (provider.loadingMore ? 1 : 0),
+          itemBuilder: (context, row) {
+            if (row >= rows) {
+              return const Padding(
+                padding: EdgeInsets.all(16),
+                child: Center(
+                  child: SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.4,
+                      color: green,
+                    ),
+                  ),
+                ),
+              );
+            }
+            final start = row * columns;
+            return GridRow(
+              columns: columns,
+              spacing: 12,
+              children: [
+                for (final product in products.skip(start).take(columns))
+                  _productCard(product),
+              ],
+            );
+          },
+        ),
+      ),
+    ];
   }
 
   @override
@@ -1920,15 +1945,34 @@ class _ProductListPageState extends State<ProductListPage> {
 
       ),
 
-      body: Column(
+      body: LayoutBuilder(
 
-        children: [
+        builder: (context, constraints) => RefreshIndicator(
 
-          Container(
+          color: green,
+
+          onRefresh: _fetch,
+
+          child: CustomScrollView(
+
+            controller: scrollController,
+
+            physics: const AlwaysScrollableScrollPhysics(),
+
+            slivers: [
+
+              SliverToBoxAdapter(
+
+                child: Container(
 
             width: double.infinity,
 
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+            padding: centeredPadding(
+              constraints.maxWidth,
+              maxWidth: Breakpoints.wide,
+              top: 10,
+              bottom: 12,
+            ),
 
             decoration: const BoxDecoration(
 
@@ -2008,9 +2052,13 @@ class _ProductListPageState extends State<ProductListPage> {
 
           ),
 
-          const SizedBox(height: 13),
+              ),
 
-          SizedBox(
+              const SliverToBoxAdapter(child: SizedBox(height: 13)),
+
+              SliverToBoxAdapter(
+
+                child: SizedBox(
 
             height: 40,
 
@@ -2018,7 +2066,11 @@ class _ProductListPageState extends State<ProductListPage> {
 
               scrollDirection: Axis.horizontal,
 
-              padding: const EdgeInsets.symmetric(horizontal: 14),
+              padding: centeredPadding(
+                constraints.maxWidth,
+                maxWidth: Breakpoints.wide,
+                horizontal: 14,
+              ),
 
               children: [
 
@@ -2062,9 +2114,18 @@ class _ProductListPageState extends State<ProductListPage> {
 
           ),
 
-          Padding(
+              ),
 
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+              SliverToBoxAdapter(
+
+                child: Padding(
+
+            padding: centeredPadding(
+              constraints.maxWidth,
+              maxWidth: Breakpoints.wide,
+              top: 14,
+              bottom: 8,
+            ),
 
             child: Row(
 
@@ -2104,9 +2165,15 @@ class _ProductListPageState extends State<ProductListPage> {
 
           ),
 
-          Expanded(child: _buildBody(provider)),
+              ),
 
-        ],
+              ..._productSlivers(provider, constraints.maxWidth),
+
+            ],
+
+          ),
+
+        ),
 
       ),
 
@@ -2218,13 +2285,18 @@ class _ProductListPageState extends State<ProductListPage> {
 
                 ),
 
-                child: const Text('View'),
+                child: const Text(
+                  'View',
+                  style: TextStyle(fontSize: AppText.subHeading),
+                ),
 
               ),
 
               const SizedBox(width: 8),
 
-              FilledButton.icon(
+              Flexible(
+
+                child: FilledButton.icon(
 
                 onPressed: submitting ? null : addToOrder,
 
@@ -2250,9 +2322,16 @@ class _ProductListPageState extends State<ProductListPage> {
 
                 label: Text(
 
-                  submitting ? 'Adding...' : 'Add to Order',
+                  submitting ? 'Adding...' : 'Add to Cart',
 
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+                  maxLines: 1,
+
+                  overflow: TextOverflow.ellipsis,
+
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                  ),
 
                 ),
 
@@ -2277,6 +2356,8 @@ class _ProductListPageState extends State<ProductListPage> {
                   ),
 
                 ),
+
+              ),
 
               ),
 

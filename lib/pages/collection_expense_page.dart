@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/responsive.dart';
 import '../core/attendance_format.dart';
 import '../core/theme.dart';
 import '../models/dashboard_data.dart';
@@ -309,7 +310,12 @@ class _CollectionExpensePageState extends State<CollectionExpensePage> {
               await Future.wait([_loadParties(), _loadHistory()]);
             },
             child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: centeredPadding(
+          MediaQuery.sizeOf(context).width,
+          maxWidth: Breakpoints.form,
+          top: 16,
+          bottom: 16,
+        ),
         children: [
           Container(
             padding: const EdgeInsets.all(20),
@@ -548,11 +554,15 @@ class _CollectionExpensePageState extends State<CollectionExpensePage> {
                               children: [
                                 const Icon(Icons.check_circle_outline_rounded),
                                 const SizedBox(width: 10),
-                                Text(
-                                  expense ? 'Save Expense' : 'Save Collection',
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w800,
+                                Flexible(
+                                  child: Text(
+                                    expense ? 'Save Expense' : 'Save Collection',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                    ),
                                   ),
                                 ),
                               ],

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/responsive.dart';
 import '../core/theme.dart';
 import '../models/dashboard_data.dart';
 import '../models/order_record.dart';
 import '../providers/order_list_provider.dart';
+import '../widgets/order_invoice_share_button.dart';
 
 class OrderDetailPage extends StatelessWidget {
   const OrderDetailPage({super.key, required this.orderId});
@@ -15,58 +17,82 @@ class OrderDetailPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final order = context.watch<OrderListProvider>().byId(orderId);
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text(
-          order?.number.isNotEmpty == true ? order!.number : 'Order Detail',
-          style: const TextStyle(fontWeight: FontWeight.w800),
-        ),
-        foregroundColor: Colors.white,
-        flexibleSpace: Container(
-          decoration: const BoxDecoration(gradient: AppColors.gradient),
-        ),
-      ),
-      body: order == null
-          ? const Center(
-              child: Text(
-                'Order not found.',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-            )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-              children: [
-                _header(order),
-                const SizedBox(height: 14),
-                _infoCard(order),
-                const SizedBox(height: 14),
-                _itemsCard(order),
-                const SizedBox(height: 14),
-                _totalsCard(order),
-                if (order.remarks != null || order.failureReason != null) ...[
-                  const SizedBox(height: 14),
-                  _notesCard(order),
-                ],
-              ],
+    return AppText.scale(
+      context,
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(
+          title: Text(
+            order?.number.isNotEmpty == true ? order!.number : 'Order Detail',
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: AppText.pageTitle,
             ),
+          ),
+          foregroundColor: Colors.white,
+          flexibleSpace: Container(
+            decoration: const BoxDecoration(gradient: AppColors.gradient),
+          ),
+          actions: [
+            if (order != null)
+              IconButton(
+                tooltip: 'Share Invoice PDF',
+                onPressed: () => shareOrderInvoice(context, order),
+                icon: const Icon(Icons.share_rounded),
+              ),
+          ],
+        ),
+        body: order == null
+            ? const Center(
+                child: Text(
+                  'Order not found.',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: AppText.body,
+                  ),
+                ),
+              )
+            : ListView(
+                padding: centeredPadding(
+                  MediaQuery.sizeOf(context).width,
+                  maxWidth: Breakpoints.content,
+                  top: 16,
+                  bottom: 28,
+                ),
+                children: [
+                  _header(order),
+                  const SizedBox(height: 14),
+                  OrderInvoiceShareButton(order: order, expanded: true),
+                  const SizedBox(height: 14),
+                  _infoCard(order),
+                  const SizedBox(height: 14),
+                  _itemsCard(order),
+                  const SizedBox(height: 14),
+                  _totalsCard(order),
+                  if (order.remarks != null || order.failureReason != null) ...[
+                    const SizedBox(height: 14),
+                    _notesCard(order),
+                  ],
+                ],
+              ),
+      ),
     );
   }
 
   Widget _header(OrderRecord order) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFE4ECE4)),
       ),
       child: Row(
         children: [
           CircleAvatar(
-            radius: 26,
+            radius: 22,
             backgroundColor: order.status.color.withValues(alpha: 0.12),
-            child: Icon(order.status.icon, color: order.status.color),
+            child: Icon(order.status.icon, color: order.status.color, size: 22),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -77,15 +103,15 @@ class OrderDetailPage extends StatelessWidget {
                   order.shop.name.isEmpty ? 'Unknown shop' : order.shop.name,
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
-                    fontSize: 16,
+                    fontSize: AppText.title,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 3),
                 Text(
                   order.number,
                   style: const TextStyle(
                     color: AppColors.textSecondary,
-                    fontSize: 12,
+                    fontSize: AppText.caption,
                   ),
                 ),
               ],
@@ -125,7 +151,7 @@ class OrderDetailPage extends StatelessWidget {
       child: Column(
         children: [
           for (var i = 0; i < order.items.length; i++) ...[
-            if (i > 0) const Divider(height: 18),
+            if (i > 0) const Divider(height: 16),
             _itemTile(order.items[i]),
           ],
         ],
@@ -140,7 +166,10 @@ class OrderDetailPage extends StatelessWidget {
       children: [
         Text(
           item.name,
-          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+          style: const TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: AppText.title,
+          ),
         ),
         if (item.sku.isNotEmpty) ...[
           const SizedBox(height: 2),
@@ -148,11 +177,11 @@ class OrderDetailPage extends StatelessWidget {
             'SKU: ${item.sku}',
             style: const TextStyle(
               color: AppColors.textSecondary,
-              fontSize: 11,
+              fontSize: AppText.meta,
             ),
           ),
         ],
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Row(
           children: [
             Expanded(
@@ -160,7 +189,7 @@ class OrderDetailPage extends StatelessWidget {
                 '${item.qty} $unit × ${formatInr(item.price)}',
                 style: const TextStyle(
                   color: AppColors.textSecondary,
-                  fontSize: 12,
+                  fontSize: AppText.caption,
                 ),
               ),
             ),
@@ -168,6 +197,7 @@ class OrderDetailPage extends StatelessWidget {
               formatInr(item.total),
               style: const TextStyle(
                 fontWeight: FontWeight.w800,
+                fontSize: AppText.amount,
                 color: AppColors.darkGreen,
               ),
             ),
@@ -183,7 +213,7 @@ class OrderDetailPage extends StatelessWidget {
             ].join(' · '),
             style: const TextStyle(
               color: AppColors.textSecondary,
-              fontSize: 11,
+              fontSize: AppText.meta,
             ),
           ),
         ],
@@ -199,20 +229,23 @@ class OrderDetailPage extends StatelessWidget {
           _row('Subtotal', formatInr(order.subtotal)),
           _row('Discount', formatInr(order.discountTotal)),
           _row('Tax', formatInr(order.taxTotal)),
-          const Divider(height: 18),
+          const Divider(height: 16),
           Row(
             children: [
               const Expanded(
                 child: Text(
                   'Grand Total',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: AppText.section,
+                  ),
                 ),
               ),
               Text(
                 formatInr(order.total),
                 style: const TextStyle(
                   fontWeight: FontWeight.w900,
-                  fontSize: 18,
+                  fontSize: AppText.amountLarge,
                   color: AppColors.darkGreen,
                 ),
               ),
@@ -234,12 +267,18 @@ class OrderDetailPage extends StatelessWidget {
               'Remarks',
               style: TextStyle(
                 color: AppColors.textSecondary,
-                fontSize: 12,
+                fontSize: AppText.caption,
                 fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 4),
-            Text(order.remarks!, style: const TextStyle(height: 1.35)),
+            Text(
+              order.remarks!,
+              style: const TextStyle(
+                height: 1.35,
+                fontSize: AppText.body,
+              ),
+            ),
           ],
           if (order.failureReason != null) ...[
             if (order.remarks != null) const SizedBox(height: 12),
@@ -247,14 +286,18 @@ class OrderDetailPage extends StatelessWidget {
               'Failure reason',
               style: TextStyle(
                 color: Color(0xFFC62828),
-                fontSize: 12,
+                fontSize: AppText.caption,
                 fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 4),
             Text(
               order.failureReason!,
-              style: const TextStyle(color: Color(0xFFC62828), height: 1.35),
+              style: const TextStyle(
+                color: Color(0xFFC62828),
+                height: 1.35,
+                fontSize: AppText.body,
+              ),
             ),
           ],
         ],
@@ -265,10 +308,10 @@ class OrderDetailPage extends StatelessWidget {
   Widget _section({required String title, required Widget child}) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFE4ECE4)),
       ),
       child: Column(
@@ -276,9 +319,12 @@ class OrderDetailPage extends StatelessWidget {
         children: [
           Text(
             title,
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: AppText.section,
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           child,
         ],
       ),
@@ -297,7 +343,7 @@ class OrderDetailPage extends StatelessWidget {
               label,
               style: const TextStyle(
                 color: AppColors.textSecondary,
-                fontSize: 13,
+                fontSize: AppText.body,
               ),
             ),
           ),
@@ -305,7 +351,10 @@ class OrderDetailPage extends StatelessWidget {
             child: Text(
               value,
               textAlign: TextAlign.end,
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: AppText.body,
+              ),
             ),
           ),
         ],
@@ -335,7 +384,7 @@ class _StatusChip extends StatelessWidget {
         ? raw
         : status.label;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: status.color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
@@ -344,8 +393,8 @@ class _StatusChip extends StatelessWidget {
         label,
         style: TextStyle(
           color: status.color,
-          fontWeight: FontWeight.w800,
-          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          fontSize: AppText.chip,
         ),
       ),
     );

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/responsive.dart';
 import '../core/theme.dart';
 import '../models/party.dart';
 import '../providers/auth_provider.dart';
@@ -103,108 +104,115 @@ class _PartyPageState extends State<PartyPage> {
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Parties / Customers',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 18,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        '${parties.length}${provider.hasMore ? '+' : ''}',
-                        style: const TextStyle(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _search,
-                  onChanged: _onSearchChanged,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: (value) {
-                    _debounce?.cancel();
-                    _fetch(value);
-                  },
-                  decoration: InputDecoration(
-                    hintText: 'Search by name, owner or phone',
-                    prefixIcon: const Icon(
-                      Icons.search_rounded,
-                      color: AppColors.primary,
-                    ),
-                    suffixIcon: _search.text.isEmpty
-                        ? null
-                        : IconButton(
-                            onPressed: () {
-                              _search.clear();
-                              _fetch('');
-                              setState(() {});
-                            },
-                            icon: const Icon(Icons.close_rounded),
+      body: LayoutBuilder(
+        builder: (context, constraints) => Column(
+          children: [
+            Padding(
+              padding: centeredPadding(
+                constraints.maxWidth,
+                maxWidth: Breakpoints.wide,
+                top: 14,
+                bottom: 8,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Parties / Customers',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 18,
+                            color: AppColors.textPrimary,
                           ),
-                    filled: true,
-                    fillColor: Colors.white,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 14,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: Color(0xFFDCE8DD)),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: Color(0xFFDCE8DD)),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          '${parties.length}${provider.hasMore ? '+' : ''}',
+                          style: const TextStyle(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _search,
+                    onChanged: _onSearchChanged,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (value) {
+                      _debounce?.cancel();
+                      _fetch(value);
+                    },
+                    decoration: InputDecoration(
+                      hintText: 'Search by name, owner or phone',
+                      prefixIcon: const Icon(
+                        Icons.search_rounded,
                         color: AppColors.primary,
-                        width: 1.5,
+                      ),
+                      suffixIcon: _search.text.isEmpty
+                          ? null
+                          : IconButton(
+                              onPressed: () {
+                                _search.clear();
+                                _fetch('');
+                                setState(() {});
+                              },
+                              icon: const Icon(Icons.close_rounded),
+                            ),
+                      filled: true,
+                      fillColor: Colors.white,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 14,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: Color(0xFFDCE8DD)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(color: Color(0xFFDCE8DD)),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(
+                          color: AppColors.primary,
+                          width: 1.5,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          if (provider.loading && parties.isEmpty)
-            const LinearProgressIndicator(
-              minHeight: 2,
-              color: AppColors.primary,
-            ),
-          Expanded(child: _buildBody(provider)),
-        ],
+            if (provider.loading && parties.isEmpty)
+              const LinearProgressIndicator(
+                minHeight: 2,
+                color: AppColors.primary,
+              ),
+            Expanded(child: _buildBody(provider, constraints.maxWidth)),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildBody(PartyProvider provider) {
+  Widget _buildBody(PartyProvider provider, double width) {
     final parties = provider.parties;
 
     if (parties.isEmpty && provider.loading) {
@@ -216,7 +224,7 @@ class _PartyPageState extends State<PartyPage> {
     if (parties.isEmpty) {
       final error = provider.errorMessage;
       return Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -263,33 +271,54 @@ class _PartyPageState extends State<PartyPage> {
     return RefreshIndicator(
       color: AppColors.primary,
       onRefresh: () => _fetch(_search.text),
-      child: ListView.builder(
-        controller: _scroll,
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-        itemCount: parties.length + (provider.loadingMore ? 1 : 0),
-        itemBuilder: (context, index) {
-          if (index >= parties.length) {
-            return const Padding(
-              padding: EdgeInsets.symmetric(vertical: 18),
-              child: Center(
-                child: SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.4,
-                    color: AppColors.primary,
+      child: Builder(
+        builder: (context) {
+          // Bottom padding clears the "Add Shop" button.
+          final padding = centeredPadding(
+            width,
+            maxWidth: Breakpoints.wide,
+            top: 4,
+            bottom: 96,
+          );
+          final columns = listColumnsFor(width - padding.horizontal);
+          final rows = (parties.length / columns).ceil();
+          return ListView.builder(
+            controller: _scroll,
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: padding,
+            itemCount: rows + (provider.loadingMore ? 1 : 0),
+            itemBuilder: (context, row) {
+              if (row >= rows) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 18),
+                  child: Center(
+                    child: SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.4,
+                        color: AppColors.primary,
+                      ),
+                    ),
                   ),
+                );
+              }
+              final start = row * columns;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: GridRow(
+                  columns: columns,
+                  spacing: 10,
+                  children: [
+                    for (final party in parties.skip(start).take(columns))
+                      _PartyCard(
+                        party: party,
+                        onTap: () => _openDetails(party),
+                      ),
+                  ],
                 ),
-              ),
-            );
-          }
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: _PartyCard(
-              party: parties[index],
-              onTap: () => _openDetails(parties[index]),
-            ),
+              );
+            },
           );
         },
       ),
@@ -438,7 +467,7 @@ class _PartyDetailSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
       child: Column(
         mainAxisSize: MainAxisSize.min,

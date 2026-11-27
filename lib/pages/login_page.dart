@@ -163,70 +163,75 @@ class _LoginPageState extends State<LoginPage> {
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 15, 20, 50),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 82,
-                        height: 82,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.10),
-                              blurRadius: 18,
-                              offset: const Offset(0, 7),
-                            ),
-                          ],
+                  // Scales down rather than clipping on short headers or
+                  // with large system fonts.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 82,
+                          height: 82,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.10),
+                                blurRadius: 18,
+                                offset: const Offset(0, 7),
+                              ),
+                            ],
+                          ),
+                          padding: const EdgeInsets.all(12),
+                          child: Image.asset(
+                            'asset/images/slpharma-logo.png',
+                            fit: BoxFit.contain,
+                          ),
                         ),
-                        padding: const EdgeInsets.all(12),
-                        child: Image.asset(
-                          'asset/images/slpharma-logo.png',
-                          fit: BoxFit.contain,
+                        const SizedBox(height: 7),
+                        const Text(
+                          'S L HOMOEO PHARMA',
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                            letterSpacing: -0.6,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 7),
-                      const Text(
-                        'S L HOMOEO PHARMA',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                          letterSpacing: -0.6,
+                        const SizedBox(height: 2),
+                        const Text(
+                          'N A T U R A L   H E A L I N G',
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: Color(0xFFE4F5E7),
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      const Text(
-                        'N A T U R A L   H E A L I N G',
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: Color(0xFFE4F5E7),
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      // const Text(
-                      //   'Welcome Back!',
-                      //   textAlign: TextAlign.center,
-                      //   style: TextStyle(
-                      //     fontSize: 26,
-                      //     height: 1.15,
-                      //     fontWeight: FontWeight.w800,
-                      //     color: Colors.white,
-                      //     letterSpacing: -0.7,
-                      //   ),
-                      // ),
-                      // const SizedBox(height: 6),
-                      // const Text(
-                      //   'Login to your account to continue',
-                      //   textAlign: TextAlign.center,
-                      //   style: TextStyle(
-                      //     fontSize: 13,
-                      //     color: Color(0xFFF0F8F0),
-                      //   ),
-                      // ),
-                    ],
+                        const SizedBox(height: 14),
+                        // const Text(
+                        //   'Welcome Back!',
+                        //   textAlign: TextAlign.center,
+                        //   style: TextStyle(
+                        //     fontSize: 26,
+                        //     height: 1.15,
+                        //     fontWeight: FontWeight.w800,
+                        //     color: Colors.white,
+                        //     letterSpacing: -0.7,
+                        //   ),
+                        // ),
+                        // const SizedBox(height: 6),
+                        // const Text(
+                        //   'Login to your account to continue',
+                        //   textAlign: TextAlign.center,
+                        //   style: TextStyle(
+                        //     fontSize: 13,
+                        //     color: Color(0xFFF0F8F0),
+                        //   ),
+                        // ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -300,14 +305,17 @@ class _LoginPageState extends State<LoginPage> {
             const Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Mobile Number',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: textColor,
+                Flexible(
+                  child: Text(
+                    'Mobile Number',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: textColor,
+                    ),
                   ),
                 ),
+                SizedBox(width: 8),
                 Text('10 digits', style: TextStyle(fontSize: 11, color: muted)),
               ],
             ),
@@ -515,7 +523,11 @@ class _LoginPageState extends State<LoginPage> {
       body: LayoutBuilder(
         builder: (context, constraints) {
           final screenHeight = constraints.maxHeight;
-          final headerHeight = (screenHeight * 0.40).clamp(310.0, 350.0);
+          // Shorter header on short screens (phone landscape) so the login
+          // card stays in view.
+          final headerHeight = screenHeight < 560
+              ? (screenHeight * 0.62).clamp(250.0, 310.0)
+              : (screenHeight * 0.40).clamp(310.0, 350.0);
 
           return Stack(
             children: [

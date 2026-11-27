@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/responsive.dart';
 import '../core/theme.dart';
 import '../models/dashboard_data.dart';
 import '../models/expense_category.dart';
@@ -112,152 +113,154 @@ class _ExpensePageState extends State<ExpensePage> {
         onRefresh: () async {
           await Future.wait([_loadCategories(), _loadHistory()]);
         },
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-          children: [
-            _hero(),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: _summaryTile(
-                    'Claimed',
-                    formatInr(history.claimedTotal),
-                    const Color(0xFF1565C0),
-                    Icons.request_quote_rounded,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _summaryTile(
-                    'Approved',
-                    formatInr(history.approvedTotal),
-                    AppColors.primary,
-                    Icons.verified_rounded,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _summaryTile(
-                    'Pending',
-                    formatInr(history.pendingTotal),
-                    const Color(0xFFF9A825),
-                    Icons.pending_actions_rounded,
-                  ),
-                ),
-              ],
+        child: LayoutBuilder(
+          builder: (context, constraints) => ListView(
+            padding: centeredPadding(
+              constraints.maxWidth,
+              maxWidth: Breakpoints.content,
+              top: 16,
+              bottom: 100,
             ),
-            const SizedBox(height: 22),
-            const Text(
-              'Expense Categories',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 17,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Categories load from the server. Tap one to submit a claim.',
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
-            ),
-            const SizedBox(height: 14),
-            if (categories.loading && categories.categories.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
-                child: Center(
-                  child: CircularProgressIndicator(color: AppColors.primary),
-                ),
-              )
-            else if (categories.categories.isEmpty)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE4ECE4)),
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      categories.errorMessage ?? 'No categories found.',
-                      textAlign: TextAlign.center,
-                    ),
-                    TextButton(
-                      onPressed: _loadCategories,
-                      child: const Text('Retry'),
-                    ),
-                  ],
-                ),
-              )
-            else
-              GridView.count(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisCount: 2,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                childAspectRatio: 1.15,
+            children: [
+              _hero(),
+              const SizedBox(height: 16),
+              Row(
                 children: [
-                  for (final category in categories.categories)
-                    _CategoryCard(
-                      category: category,
-                      onTap: () => _openForm(category.code),
+                  Expanded(
+                    child: _summaryTile(
+                      'Claimed',
+                      formatInr(history.claimedTotal),
+                      const Color(0xFF1565C0),
+                      Icons.request_quote_rounded,
                     ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _summaryTile(
+                      'Approved',
+                      formatInr(history.approvedTotal),
+                      AppColors.primary,
+                      Icons.verified_rounded,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _summaryTile(
+                      'Pending',
+                      formatInr(history.pendingTotal),
+                      const Color(0xFFF9A825),
+                      Icons.pending_actions_rounded,
+                    ),
+                  ),
                 ],
               ),
-            const SizedBox(height: 22),
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Recent Claims',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 16,
+              const SizedBox(height: 22),
+              const Text(
+                'Expense Categories',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 17,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Categories load from the server. Tap one to submit a claim.',
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+              ),
+              const SizedBox(height: 14),
+              if (categories.loading && categories.categories.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Center(
+                    child: CircularProgressIndicator(color: AppColors.primary),
+                  ),
+                )
+              else if (categories.categories.isEmpty)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE4ECE4)),
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        categories.errorMessage ?? 'No categories found.',
+                        textAlign: TextAlign.center,
+                      ),
+                      TextButton(
+                        onPressed: _loadCategories,
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                ResponsiveGrid(
+                  columns: constraints.maxWidth >= Breakpoints.medium ? 3 : 2,
+                  children: [
+                    for (final category in categories.categories)
+                      _CategoryCard(
+                        category: category,
+                        onTap: () => _openForm(category.code),
+                      ),
+                  ],
+                ),
+              const SizedBox(height: 22),
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Recent Claims',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                      ),
                     ),
                   ),
-                ),
-                TextButton(
-                  onPressed: () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const ExpenseHistoryPage(),
-                      ),
-                    );
-                    if (mounted) await _loadHistory();
-                  },
-                  child: const Text('View all'),
-                ),
-              ],
-            ),
-            if (history.loading && history.items.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
-                child: Center(
-                  child: CircularProgressIndicator(color: AppColors.primary),
-                ),
-              )
-            else if (history.items.isEmpty)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE4ECE4)),
-                ),
-                child: Text(
-                  history.errorMessage ??
-                      'No expenses submitted yet. Tap a category or Add New Expense to start.',
-                  style: const TextStyle(color: AppColors.textSecondary),
-                ),
-              )
-            else
-              ...history.items.take(4).map(_recentTile),
-          ],
+                  TextButton(
+                    onPressed: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const ExpenseHistoryPage(),
+                        ),
+                      );
+                      if (mounted) await _loadHistory();
+                    },
+                    child: const Text('View all'),
+                  ),
+                ],
+              ),
+              if (history.loading && history.items.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Center(
+                    child: CircularProgressIndicator(color: AppColors.primary),
+                  ),
+                )
+              else if (history.items.isEmpty)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE4ECE4)),
+                  ),
+                  child: Text(
+                    history.errorMessage ??
+                        'No expenses submitted yet. Tap a category or Add New Expense to start.',
+                    style: const TextStyle(color: AppColors.textSecondary),
+                  ),
+                )
+              else
+                ...history.items.take(4).map(_recentTile),
+            ],
+          ),
         ),
       ),
     );
@@ -329,14 +332,17 @@ class _ExpensePageState extends State<ExpensePage> {
             ),
           ),
           const SizedBox(height: 2),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: color,
-              fontWeight: FontWeight.w800,
-              fontSize: 13,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: TextStyle(
+                color: color,
+                fontWeight: FontWeight.w800,
+                fontSize: 13,
+              ),
             ),
           ),
         ],
@@ -413,39 +419,43 @@ class _CategoryCard extends StatelessWidget {
               color: AppColors.primary.withValues(alpha: 0.16),
             ),
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CircleAvatar(
-                  backgroundColor: AppColors.primary.withValues(alpha: 0.12),
-                  child: Icon(_icon, color: AppColors.primary, size: 20),
-                ),
-                const Spacer(),
-                Text(
-                  category.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 14,
-                    height: 1.2,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 128),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CircleAvatar(
+                    backgroundColor: AppColors.primary.withValues(alpha: 0.12),
+                    child: Icon(_icon, color: AppColors.primary, size: 20),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  category.descriptionRequired
-                      ? 'Description required'
-                      : category.receiptRequired
-                      ? 'Receipt required'
-                      : 'Tap to claim',
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 11,
+                  const SizedBox(height: 12),
+                  const Spacer(),
+                  Text(
+                    category.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14,
+                      height: 1.2,
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 4),
+                  Text(
+                    category.descriptionRequired
+                        ? 'Description required'
+                        : category.receiptRequired
+                        ? 'Receipt required'
+                        : 'Tap to claim',
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/responsive.dart';
 import '../core/theme.dart';
 import '../providers/attendance_provider.dart';
 import '../providers/auth_provider.dart';
@@ -29,82 +30,91 @@ class MorePage extends StatelessWidget {
     final user = auth.loginResponse?.user;
     final distributor = auth.loginResponse?.distributor;
 
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: [
-        Card(
-          elevation: 0,
-          child: ListTile(
-            leading: CircleAvatar(
-              backgroundColor: AppColors.primary.withValues(alpha: 0.12),
-              child: Text(
-                _initials(user?.name),
-                style: const TextStyle(
-                  color: AppColors.primary,
-                  fontWeight: FontWeight.w800,
+    return LayoutBuilder(
+      builder: (context, constraints) => ListView(
+        padding: centeredPadding(
+          constraints.maxWidth,
+          maxWidth: Breakpoints.content,
+          horizontal: 12,
+          top: 12,
+          bottom: 12,
+        ),
+        children: [
+          Card(
+            elevation: 0,
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: AppColors.primary.withValues(alpha: 0.12),
+                child: Text(
+                  _initials(user?.name),
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              title: Text(
+                user?.name.trim().isNotEmpty == true
+                    ? user!.name.trim()
+                    : 'User',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              subtitle: Text(
+                [
+                  if ((user?.role ?? '').trim().isNotEmpty)
+                    _titleCase(user!.role),
+                  if ((user?.mobile ?? '').trim().isNotEmpty)
+                    user!.mobile.trim(),
+                  if ((distributor?.name ?? '').trim().isNotEmpty)
+                    distributor!.name.trim(),
+                ].join(' · '),
+              ),
+            ),
+          ),
+          _MoreTile(
+            title: 'Attendance',
+            icon: Icons.fingerprint,
+            page: const AttendancePage(),
+          ),
+          _MoreTile(
+            title: 'Collection',
+            icon: Icons.payments_outlined,
+            page: const CollectionExpensePage(),
+          ),
+          _MoreTile(
+            title: 'Expense Management',
+            icon: Icons.receipt_long_rounded,
+            page: const ExpensePage(),
+          ),
+          _MoreTile(
+            title: 'My Route',
+            icon: Icons.route,
+            page: const RoutePage(),
+          ),
+          Card(
+            elevation: 0,
+            child: ListTile(
+              leading: const Icon(Icons.settings),
+              title: const Text('Settings'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Settings page can be added here.'),
                 ),
               ),
             ),
-            title: Text(
-              user?.name.trim().isNotEmpty == true
-                  ? user!.name.trim()
-                  : 'User',
-              style: const TextStyle(fontWeight: FontWeight.w800),
-            ),
-            subtitle: Text(
-              [
-                if ((user?.role ?? '').trim().isNotEmpty)
-                  _titleCase(user!.role),
-                if ((user?.mobile ?? '').trim().isNotEmpty) user!.mobile.trim(),
-                if ((distributor?.name ?? '').trim().isNotEmpty)
-                  distributor!.name.trim(),
-              ].join(' · '),
+          ),
+          Card(
+            elevation: 0,
+            child: ListTile(
+              leading: const Icon(Icons.logout, color: Colors.red),
+              title: const Text('Logout', style: TextStyle(color: Colors.red)),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _confirmLogout(context),
             ),
           ),
-        ),
-        _MoreTile(
-          title: 'Attendance',
-          icon: Icons.fingerprint,
-          page: const AttendancePage(),
-        ),
-        _MoreTile(
-          title: 'Collection',
-          icon: Icons.payments_outlined,
-          page: const CollectionExpensePage(),
-        ),
-        _MoreTile(
-          title: 'Expense Management',
-          icon: Icons.receipt_long_rounded,
-          page: const ExpensePage(),
-        ),
-        _MoreTile(
-          title: 'My Route',
-          icon: Icons.route,
-          page: const RoutePage(),
-        ),
-        Card(
-          elevation: 0,
-          child: ListTile(
-            leading: const Icon(Icons.settings),
-            title: const Text('Settings'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Settings page can be added here.'),
-              ),
-            ),
-          ),
-        ),
-        Card(
-          elevation: 0,
-          child: ListTile(
-            leading: const Icon(Icons.logout, color: Colors.red),
-            title: const Text('Logout', style: TextStyle(color: Colors.red)),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _confirmLogout(context),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

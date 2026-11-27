@@ -57,58 +57,63 @@ class _SplashPageState extends State<SplashPage> {
       decoration: const BoxDecoration(gradient: AppColors.gradient),
       child: SafeArea(
         child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 120,
-                height: 120,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.15),
-                      blurRadius: 24,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
+          // Scrolls instead of overflowing on short screens / large fonts.
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 120,
+                  height: 120,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.15),
+                        blurRadius: 24,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  padding: const EdgeInsets.all(16),
+                  child: Image.asset(
+                    'asset/images/slpharma-logo.png',
+                    fit: BoxFit.contain,
+                  ),
                 ),
-                padding: const EdgeInsets.all(16),
-                child: Image.asset(
-                  'asset/images/slpharma-logo.png',
-                  fit: BoxFit.contain,
+                const SizedBox(height: 22),
+                const Text(
+                  'SL HOMOEO PHARMA',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 2,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 22),
-              const Text(
-                'SL HOMOEO PHARMA',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 2,
+                const SizedBox(height: 8),
+                const Text(
+                  'Better Health, Brighter Tomorrow',
+                  style: TextStyle(color: Color(0xFFE4F5E7), fontSize: 13),
                 ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Better Health, Brighter Tomorrow',
-                style: TextStyle(color: Color(0xFFE4F5E7), fontSize: 13),
-              ),
-              const SizedBox(height: 80),
-              const SizedBox(
-                width: 100,
-                child: LinearProgressIndicator(
-                  color: Colors.white,
-                  backgroundColor: Colors.white24,
+                const SizedBox(height: 80),
+                const SizedBox(
+                  width: 100,
+                  child: LinearProgressIndicator(
+                    color: Colors.white,
+                    backgroundColor: Colors.white24,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 18),
-              const Text(
-                'Welcome to SL Homeo Pharma',
-                style: TextStyle(color: Colors.white70),
-              ),
-            ],
+                const SizedBox(height: 18),
+                const Text(
+                  'Welcome to SL Homeo Pharma',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70),
+                ),
+              ],
+            ),
           ),
         ),
       ),

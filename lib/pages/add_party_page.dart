@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../core/responsive.dart';
 import '../core/theme.dart';
 import '../providers/auth_provider.dart';
 import '../providers/party_provider.dart';
@@ -126,7 +127,12 @@ class _AddPartyPageState extends State<AddPartyPage> {
           Form(
             key: _formKey,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+              padding: centeredPadding(
+                MediaQuery.sizeOf(context).width,
+                maxWidth: Breakpoints.form,
+                top: 16,
+                bottom: 28,
+              ),
               children: [
                 Container(
                   padding: const EdgeInsets.all(16),

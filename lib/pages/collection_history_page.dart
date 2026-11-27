@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/responsive.dart';
 import '../core/theme.dart';
 import '../models/collection_record.dart';
 import '../models/dashboard_data.dart';
@@ -92,71 +93,79 @@ class _CollectionHistoryPageState extends State<CollectionHistoryPage> {
       ),
       body: Consumer<CollectionHistoryProvider>(
         builder: (context, provider, _) {
-          return Column(
-            children: [
-              Container(
-                width: double.infinity,
-                color: Colors.white,
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _summaryChip(
-                            'Total',
-                            formatInr(provider.totalAmount),
-                            const Color(0xFF1565C0),
+          return LayoutBuilder(
+            builder: (context, constraints) => Column(
+              children: [
+                Container(
+                  width: double.infinity,
+                  color: Colors.white,
+                  padding: centeredPadding(
+                    constraints.maxWidth,
+                    maxWidth: Breakpoints.wide,
+                    horizontal: 12,
+                    top: 12,
+                    bottom: 10,
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _summaryChip(
+                              'Total',
+                              formatInr(provider.totalAmount),
+                              const Color(0xFF1565C0),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _summaryChip(
-                            'Verified',
-                            formatInr(provider.verifiedAmount),
-                            AppColors.primary,
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _summaryChip(
+                              'Verified',
+                              formatInr(provider.verifiedAmount),
+                              AppColors.primary,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _summaryChip(
-                            'Entries',
-                            '${provider.total}',
-                            const Color(0xFF6A1B9A),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _summaryChip(
+                              'Entries',
+                              '${provider.total}',
+                              const Color(0xFF6A1B9A),
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        provider.loading && provider.items.isEmpty
-                            ? 'Loading collections...'
-                            : '${provider.total} collection${provider.total == 1 ? '' : 's'}',
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 12,
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          provider.loading && provider.items.isEmpty
+                              ? 'Loading collections...'
+                              : '${provider.total} collection${provider.total == 1 ? '' : 's'}',
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 12,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              if (provider.loading && provider.items.isEmpty)
-                const LinearProgressIndicator(
-                  minHeight: 2,
-                  color: AppColors.primary,
-                ),
-              Expanded(child: _buildBody(provider)),
-            ],
+                if (provider.loading && provider.items.isEmpty)
+                  const LinearProgressIndicator(
+                    minHeight: 2,
+                    color: AppColors.primary,
+                  ),
+                Expanded(child: _buildBody(provider, constraints.maxWidth)),
+              ],
+            ),
           );
         },
       ),
     );
   }
 
-  Widget _buildBody(CollectionHistoryProvider provider) {
+  Widget _buildBody(CollectionHistoryProvider provider, double width) {
     if (provider.items.isEmpty && provider.loading) {
       return const Center(
         child: CircularProgressIndicator(color: AppColors.primary),
@@ -166,7 +175,7 @@ class _CollectionHistoryPageState extends State<CollectionHistoryPage> {
     if (provider.items.isEmpty) {
       final error = provider.errorMessage;
       return Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -202,32 +211,51 @@ class _CollectionHistoryPageState extends State<CollectionHistoryPage> {
     return RefreshIndicator(
       color: AppColors.primary,
       onRefresh: _load,
-      child: ListView.separated(
-        controller: _scroll,
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
-        itemCount: provider.items.length + (provider.loadingMore ? 1 : 0),
-        separatorBuilder: (_, __) => const SizedBox(height: 10),
-        itemBuilder: (context, index) {
-          if (index >= provider.items.length) {
-            return const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: Center(
-                child: SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.4,
-                    color: AppColors.primary,
+      child: Builder(
+        builder: (context) {
+          final padding = centeredPadding(
+            width,
+            maxWidth: Breakpoints.wide,
+            top: 16,
+            bottom: 16,
+          );
+          final columns = listColumnsFor(width - padding.horizontal);
+          final rows = (provider.items.length / columns).ceil();
+          return ListView.separated(
+            controller: _scroll,
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: padding,
+            itemCount: rows + (provider.loadingMore ? 1 : 0),
+            separatorBuilder: (_, __) => const SizedBox(height: 10),
+            itemBuilder: (context, row) {
+              if (row >= rows) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Center(
+                    child: SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.4,
+                        color: AppColors.primary,
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            );
-          }
-          final item = provider.items[index];
-          return CollectionHistoryCard(
-            item: item,
-            onTap: () => _openDetails(item),
+                );
+              }
+              final start = row * columns;
+              return GridRow(
+                columns: columns,
+                spacing: 10,
+                children: [
+                  for (final item in provider.items.skip(start).take(columns))
+                    CollectionHistoryCard(
+                      item: item,
+                      onTap: () => _openDetails(item),
+                    ),
+                ],
+              );
+            },
           );
         },
       ),
@@ -254,14 +282,17 @@ class _CollectionHistoryPageState extends State<CollectionHistoryPage> {
             ),
           ),
           const SizedBox(height: 2),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: color,
-              fontWeight: FontWeight.w800,
-              fontSize: 12,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: TextStyle(
+                color: color,
+                fontWeight: FontWeight.w800,
+                fontSize: 12,
+              ),
             ),
           ),
         ],
@@ -331,7 +362,8 @@ class CollectionHistoryCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  _StatusChip(item: item),
+                  const SizedBox(width: 8),
+                  Flexible(child: _StatusChip(item: item)),
                 ],
               ),
               const SizedBox(height: 12),
@@ -415,6 +447,8 @@ class _StatusChip extends StatelessWidget {
       ),
       child: Text(
         label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: TextStyle(
           color: color,
           fontWeight: FontWeight.w700,
@@ -432,7 +466,7 @@ class _CollectionDetailSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -463,7 +497,10 @@ class _CollectionDetailSheet extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          _line('Receipt', item.receiptNumber.isEmpty ? '—' : item.receiptNumber),
+          _line(
+            'Receipt',
+            item.receiptNumber.isEmpty ? '—' : item.receiptNumber,
+          ),
           _line('Method', item.methodLabel),
           _line('Reference', item.reference ?? '—'),
           _line('Remarks', item.remarks ?? '—'),

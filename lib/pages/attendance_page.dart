@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/responsive.dart';
 import '../core/attendance_format.dart';
 import '../core/theme.dart';
 import '../models/attendance_record.dart';
@@ -47,7 +48,12 @@ class _AttendancePageState extends State<AttendancePage> {
               onRefresh: _load,
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(16),
+                padding: centeredPadding(
+                  MediaQuery.sizeOf(context).width,
+                  maxWidth: Breakpoints.content,
+                  top: 16,
+                  bottom: 16,
+                ),
                 children: [
                   _TodayCard(snapshot: attendance.today),
                   if (attendance.summary != null) ...[
